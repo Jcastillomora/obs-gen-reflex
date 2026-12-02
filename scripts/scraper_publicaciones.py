@@ -6,6 +6,7 @@ Scraper de publicaciones desde https://extranet.ufro.cl/investigacion
 Uso como módulo:
     from scripts.scraper_publicaciones import scrape
     registros = scrape("investigadores.csv", delay=1.5)
+    
 
 Uso standalone:
     python scripts/scraper_publicaciones.py --csv investigadores.csv --delay 1.5
@@ -276,8 +277,11 @@ def scrape(ruta_csv: str, delay: float = 1.5) -> list:
 
     registros = []
     total = len(df_in)
+    t_inicio = time.monotonic()
 
     for i, row in df_in.iterrows():
+        _reportar_progreso(i, total, t_inicio)
+
         nombre = row.get("nombre", "").strip()
         ap1    = row.get("apellido1", "").strip()
         rut    = row.get("rut_ir", "").strip()
@@ -315,7 +319,27 @@ def scrape(ruta_csv: str, delay: float = 1.5) -> list:
 
         time.sleep(delay)
 
+    _reportar_progreso(total, total, t_inicio)
     return registros
+
+
+def _fmt_duracion(segundos: float) -> str:
+    m, s = divmod(int(segundos), 60)
+    h, m = divmod(m, 60)
+    return f"{h}h{m:02d}m{s:02d}s" if h else f"{m}m{s:02d}s"
+
+
+def _reportar_progreso(hechas: int, total: int, t_inicio: float, cada: int = 25) -> None:
+    """Imprime avance, tiempo transcurrido y tiempo restante estimado cada `cada` investigadoras."""
+    if hechas == 0 or (hechas % cada != 0 and hechas != total):
+        return
+    transcurrido = time.monotonic() - t_inicio
+    restante = transcurrido / hechas * (total - hechas)
+    print(
+        f"   ── Progreso: {hechas}/{total} ({hechas * 100 // total}%) | "
+        f"transcurrido {_fmt_duracion(transcurrido)} | restante ~{_fmt_duracion(restante)}",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

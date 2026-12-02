@@ -1,16 +1,19 @@
 """
 update_proyectos_from_scraping.py
 ----------------------------------
-Actualiza proyectos.xlsx haciendo scraping completo desde extranet.ufro.cl
+Actualiza proyectos.xlsx con los proyectos scrapeados desde extranet.ufro.cl
 
-Uso:
-    python scripts/update_proyectos_from_scraping.py [--delay FLOAT]
+Uso standalone:
+    python scripts/update_proyectos_from_scraping.py [--delay FLOAT] [--dry-run]
+
+Uso desde el orquestador (sin volver a scrapear):
+    from update_proyectos_from_scraping import update_proyectos
+    df = update_proyectos(registros=registros)
 
 Este script:
-1. Lee academicas.xlsx
-2. Hace scraping de extranet.ufro.cl para obtener proyectos de cada académica
-3. Parsea el campo 'fuente_anios' para extraer fuente, a_inicio, a_fin
-4. Guarda/actualiza proyectos.xlsx
+1. Scrapea extranet.ufro.cl (solo si no recibe registros ya scrapeados)
+2. Parsea el campo 'fuente_anios' para extraer fuente, a_inicio, a_fin
+3. Guarda/actualiza proyectos.xlsx (con backup en data/)
 
 Nota: Este script se debe ejecutar ANTES de sync_proyectos_to_db.py
 """
@@ -18,15 +21,16 @@ Nota: Este script se debe ejecutar ANTES de sync_proyectos_to_db.py
 import argparse
 import json
 import re
-import tempfile
-from pathlib import Path
+import shutil
+import sys
 from datetime import datetime
+from pathlib import Path
+from typing import Optional
+
 import pandas as pd
 
-# Importar scraper
-import sys
 sys.path.insert(0, str(Path(__file__).parent))
-from scraper_publicaciones import scrape
+from sync_common import configurar_salida, scrape_academicas  # noqa: E402
 
 # =========================================================
 # CONFIGURACIÓN
@@ -35,6 +39,9 @@ from scraper_publicaciones import scrape
 ROOT = Path(__file__).resolve().parent.parent
 ACADEMICAS_FILE = ROOT / "academicas.xlsx"
 PROYECTOS_OUTPUT = ROOT / "proyectos.xlsx"
+
+COLUMNAS = ["rut_ir", "parametro_id", "nombre_completo", "fuente", "a_inicio", "a_fin",
+            "titulo", "rol", "investigadores"]
 
 
 # =========================================================
@@ -55,171 +62,108 @@ def parse_fuente_anios(fuente_anios: str) -> tuple:
 
     texto = str(fuente_anios).strip()
 
-    # Patrón: "FUENTE YYYY-YYYY" o "FUENTE YYYY"
-    # Buscar años al final del string
+    # Patrón: "FUENTE YYYY-YYYY" o "FUENTE YYYY" (años al final del string)
     match = re.search(r'(\d{4})(?:\s*-\s*(\d{4}))?$', texto)
 
     if match:
         a_inicio = match.group(1)
         a_fin = match.group(2) if match.group(2) else a_inicio
-
-        # La fuente es todo lo anterior a los años
         fuente = texto[:match.start()].strip()
-
         return (fuente, a_inicio, a_fin)
-    else:
-        # No se encontraron años, todo es la fuente
-        return (texto, "", "")
+
+    # No se encontraron años, todo es la fuente
+    return (texto, "", "")
+
+
+def extraer_proyectos(registros: list) -> pd.DataFrame:
+    """Convierte los registros del scraper en un DataFrame de proyectos."""
+    proyectos_list = []
+
+    for cv in registros:
+        try:
+            proyectos_json = json.loads(cv.proyectos)
+        except (TypeError, json.JSONDecodeError):
+            proyectos_json = []
+
+        for proyecto in proyectos_json:
+            fuente, a_inicio, a_fin = parse_fuente_anios(proyecto.get('fuente_anios', ''))
+            proyectos_list.append({
+                'rut_ir': cv.rut_ir,
+                'parametro_id': cv.parametro_id,
+                'nombre_completo': cv.nombre_completo,
+                'fuente': fuente,
+                'a_inicio': a_inicio,
+                'a_fin': a_fin,
+                'titulo': proyecto.get('titulo', ''),
+                'rol': proyecto.get('rol', ''),
+                'investigadores': proyecto.get('investigadores', ''),
+            })
+
+    return pd.DataFrame(proyectos_list, columns=COLUMNAS)
+
+
+def guardar_proyectos(df_proyectos: pd.DataFrame) -> None:
+    """Guarda proyectos.xlsx, creando antes un backup en data/."""
+    if PROYECTOS_OUTPUT.exists():
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M")
+        # data/ es escribible en Docker, igual que en los otros scripts de sync
+        backup_dir = ROOT / "data"
+        backup_dir.mkdir(exist_ok=True)
+        backup_path = backup_dir / f"proyectos_backup_{timestamp}.xlsx"
+        shutil.copy2(PROYECTOS_OUTPUT, backup_path)
+        print(f"   [OK] Backup creado: {backup_path.name}")
+
+    df_proyectos.to_excel(PROYECTOS_OUTPUT, index=False)
+    print(f"   [OK] proyectos.xlsx actualizado: {len(df_proyectos)} proyectos")
 
 
 # =========================================================
 # FUNCIÓN PRINCIPAL
 # =========================================================
 
-def update_proyectos(delay: float = 1.5):
+def update_proyectos(delay: float = 1.5, registros: Optional[list] = None,
+                     dry_run: bool = False) -> pd.DataFrame:
     """
-    Actualiza proyectos.xlsx haciendo scraping completo.
+    Actualiza proyectos.xlsx a partir del scraping.
 
     Args:
-        delay: Segundos de espera entre requests (default: 1.5)
-    """
+        delay: Segundos entre requests (solo si hay que scrapear)
+        registros: Resultado de scrape_academicas(). Si es None, se scrapea aquí.
+        dry_run: Si True, no escribe proyectos.xlsx
 
+    Returns:
+        DataFrame con los proyectos scrapeados.
+
+    Raises:
+        Exception si falla la lectura, el scraping o la escritura.
+    """
     print("=" * 70)
     print("ACTUALIZACION DE PROYECTOS DESDE SCRAPING")
     print("=" * 70)
 
-    # =========================================================
-    # 1. CARGAR ACADEMICAS
-    # =========================================================
-
-    print(f"\n[1/4] Cargando academicas...")
-
-    if not ACADEMICAS_FILE.exists():
-        print(f"ERROR: No se encontro {ACADEMICAS_FILE}")
-        return
-
-    df_academicas = pd.read_excel(ACADEMICAS_FILE)
-    print(f"   [OK] {len(df_academicas)} academicas encontradas")
-
-    # Preparar DataFrame para scraper (necesita 'nombre', 'apellido1')
-    # El archivo tiene 'name' que contiene nombre completo
-    # Necesitamos parsearlo o usar una columna existente
-
-    # Verificar si tiene las columnas necesarias
-    if 'name' in df_academicas.columns:
-        # Parsear nombre completo a nombre y apellidos
-        df_scraping = df_academicas.copy()
-
-        # Extraer primer nombre y primer apellido del campo 'name'
-        def parse_name(full_name):
-            parts = str(full_name).strip().split()
-            if len(parts) >= 2:
-                nombre = parts[0]
-                apellido1 = parts[1]
-            elif len(parts) == 1:
-                nombre = parts[0]
-                apellido1 = ""
-            else:
-                nombre = ""
-                apellido1 = ""
-            return pd.Series({'nombre': nombre, 'apellido1': apellido1})
-
-        df_scraping[['nombre', 'apellido1']] = df_scraping['name'].apply(parse_name)
+    if registros is None:
+        print(f"\n[1/3] Scrapeando extranet.ufro.cl (delay={delay}s)...")
+        registros = scrape_academicas(ACADEMICAS_FILE, delay=delay)
+        print(f"\n   [OK] Scraping completado: {len(registros)} registros")
     else:
-        print("ERROR: academicas.xlsx debe tener columna 'name'")
-        return
+        print(f"\n[1/3] Usando scraping ya realizado: {len(registros)} registros")
 
-    # =========================================================
-    # 2. HACER SCRAPING
-    # =========================================================
-
-    print(f"\n[2/4] Scrapeando proyectos de {len(df_scraping)} academicas...")
-    print(f"   Esto puede tardar varios minutos...")
-    print(f"   Delay entre requests: {delay} segundos\n")
-
-    # Guardar DataFrame en CSV temporal para el scraper
-    # Usar el directorio temporal del sistema: en Docker, /app no es escribible por el usuario 'reflex'
-    temp_csv = Path(tempfile.gettempdir()) / "academicas_temp.csv"
-    df_scraping.to_csv(temp_csv, index=False)
-
-    try:
-        registros = scrape(ruta_csv=str(temp_csv), delay=delay)
-    finally:
-        # Limpiar archivo temporal
-        temp_csv.unlink(missing_ok=True)
-
-    print(f"\n   [OK] Scraping completado: {len(registros)} registros")
-
-    # =========================================================
-    # 3. EXTRAER PROYECTOS
-    # =========================================================
-
-    print(f"\n[3/4] Extrayendo proyectos...")
-
-    proyectos_list = []
-
-    for cv in registros:
-        rut_ir = cv.rut_ir
-        parametro_id = cv.parametro_id
-        nombre_completo = cv.nombre_completo
-
-        # Parsear JSON de proyectos
-        try:
-            proyectos_json = json.loads(cv.proyectos)
-        except:
-            proyectos_json = []
-
-        for proyecto in proyectos_json:
-            fuente_anios = proyecto.get('fuente_anios', '')
-            titulo = proyecto.get('titulo', '')
-            rol = proyecto.get('rol', '')
-            investigadores = proyecto.get('investigadores', '')
-
-            # Parsear fuente_anios para extraer fuente, a_inicio, a_fin
-            fuente, a_inicio, a_fin = parse_fuente_anios(fuente_anios)
-
-            proyectos_list.append({
-                'rut_ir': rut_ir,
-                'parametro_id': parametro_id,
-                'nombre_completo': nombre_completo,
-                'fuente': fuente,
-                'a_inicio': a_inicio,
-                'a_fin': a_fin,
-                'titulo': titulo,
-                'rol': rol,
-                'investigadores': investigadores,
-            })
-
-    df_proyectos = pd.DataFrame(proyectos_list)
-
+    print(f"\n[2/3] Extrayendo proyectos...")
+    df_proyectos = extraer_proyectos(registros)
     print(f"   [OK] {len(df_proyectos)} proyectos extraidos")
 
-    # =========================================================
-    # 4. GUARDAR PROYECTOS.XLSX
-    # =========================================================
+    if len(df_proyectos) == 0:
+        # Proteger proyectos.xlsx: un scraping vacío casi siempre es un error de red/sitio
+        raise RuntimeError("El scraping no devolvió proyectos; no se sobrescribe proyectos.xlsx")
 
-    print(f"\n[4/4] Guardando proyectos.xlsx...")
+    if dry_run:
+        print(f"\n[3/3] DRY RUN: proyectos.xlsx no se modifica")
+    else:
+        print(f"\n[3/3] Guardando proyectos.xlsx...")
+        guardar_proyectos(df_proyectos)
 
-    # Crear backup si existe
-    if PROYECTOS_OUTPUT.exists():
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M")
-        # Guardar backups en data/ (escribible en Docker), igual que los otros scripts de sync
-        backup_dir = ROOT / "data"
-        backup_dir.mkdir(exist_ok=True)
-        backup_path = backup_dir / f"proyectos_backup_{timestamp}.xlsx"
-
-        import shutil
-        shutil.copy2(PROYECTOS_OUTPUT, backup_path)
-        print(f"   [OK] Backup creado: {backup_path.name}")
-
-    # Guardar
-    df_proyectos.to_excel(PROYECTOS_OUTPUT, index=False)
-    print(f"   [OK] proyectos.xlsx actualizado: {len(df_proyectos)} proyectos")
-
-    print(f"\n[OK] Actualizacion completada exitosamente!")
-    print(f"\nProximo paso:")
-    print(f"  python scripts/sync_proyectos_to_db.py")
-    print(f"  (Para sincronizar con proyectos_total.xlsx)")
+    print(f"\n[OK] Actualizacion de proyectos completada")
+    return df_proyectos
 
 
 # =========================================================
@@ -227,9 +171,10 @@ def update_proyectos(delay: float = 1.5):
 # =========================================================
 
 if __name__ == "__main__":
+    configurar_salida()
     parser = argparse.ArgumentParser(description="Actualizar proyectos.xlsx desde scraping")
     parser.add_argument("--delay", type=float, default=1.5, help="Segundos entre requests (default: 1.5)")
-
+    parser.add_argument("--dry-run", action="store_true", help="Simular sin guardar proyectos.xlsx")
     args = parser.parse_args()
 
-    update_proyectos(delay=args.delay)
+    update_proyectos(delay=args.delay, dry_run=args.dry_run)

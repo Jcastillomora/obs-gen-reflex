@@ -338,13 +338,22 @@ python scripts/run_weekly_sync_all.py [opciones]
 
 Opciones:
   --delay FLOAT    Segundos entre requests en scraping (default: 1.5)
-  --dry-run        Simula sin modificar archivos
+  --dry-run        Hace el scraping REAL (~30 min) pero no modifica archivos
 ```
 
-**Pasos del orquestador:**
-1. `update_proyectos_from_scraping.py` - Scrapea y actualiza proyectos.xlsx
-2. `sync_proyectos_to_db.py` - Sincroniza proyectos_total.xlsx
-3. `sync_publicaciones_to_db.py` - Sincroniza publicaciones_total.xlsx
+**Pasos del orquestador** (un solo scraping, reutilizado en memoria; ~35 min en total):
+1. `sync_common.scrape_academicas()` - Scraping único de extranet.ufro.cl (cada ficha trae proyectos y publicaciones)
+2. `update_proyectos_from_scraping.update_proyectos()` - Actualiza proyectos.xlsx
+3. `sync_proyectos_to_db.sync_proyectos()` - Sincroniza proyectos_total.xlsx
+4. `sync_publicaciones_to_db.main()` - Sincroniza publicaciones_total.xlsx
+
+- El orquestador importa estas funciones directamente (no usa subprocesos), así que la salida se ve **en vivo** en el log, con una línea de progreso cada 25 académicas (transcurrido / restante estimado).
+- Si falla el scraping, se omiten los pasos 2-4. Si el scraping no devuelve proyectos, no se sobrescribe proyectos.xlsx.
+- `.last_sync.json` guarda `proyectos_nuevos` y `publicaciones_nuevas` reales, solo si los 4 pasos terminan bien.
+- Los scripts individuales siguen funcionando solos (scrapean por su cuenta).
+- `sync_common.split_nombre()` es el criterio único para separar nombre/apellidos (los dos últimos términos son apellidos).
+- En Docker, `/app` no es escribible por el usuario `reflex`: temporales van a `/tmp` y backups a `data/`.
+- El contenedor usa `TZ=America/Santiago` (Dockerfile), así que fechas de sync, logs y backups están en hora de Chile.
 
 ### Notas Importantes
 

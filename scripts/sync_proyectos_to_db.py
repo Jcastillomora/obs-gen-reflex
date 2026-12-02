@@ -20,12 +20,16 @@ Lógica:
 """
 
 import argparse
+import sys
 import unicodedata
 import re
 from pathlib import Path
 from datetime import datetime
+from typing import Optional
 import pandas as pd
-import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
+from sync_common import configurar_salida  # noqa: E402
 
 # =========================================================
 # CONFIGURACIÓN
@@ -123,12 +127,19 @@ def crear_backup(file_path: Path) -> Path:
 # FUNCIÓN PRINCIPAL
 # =========================================================
 
-def sync_proyectos(dry_run: bool = False):
+def sync_proyectos(dry_run: bool = False, df_scraping: Optional[pd.DataFrame] = None) -> int:
     """
-    Sincroniza proyectos desde proyectos.xlsx a proyectos_total.xlsx.
+    Sincroniza proyectos desde el scraping a proyectos_total.xlsx.
 
     Args:
         dry_run: Si True, solo muestra qué se agregaría sin modificar archivos
+        df_scraping: Proyectos ya scrapeados (en memoria). Si es None, se lee proyectos.xlsx.
+
+    Returns:
+        Cantidad de proyectos nuevos (agregados, o que se agregarían en dry-run).
+
+    Raises:
+        FileNotFoundError si faltan archivos de entrada.
     """
 
     print("=" * 70)
@@ -141,18 +152,21 @@ def sync_proyectos(dry_run: bool = False):
 
     print(f"\n[1/5] Cargando archivos...")
 
-    if not PROYECTOS_SCRAPING_FILE.exists():
-        print(f"ERROR: No se encontro {PROYECTOS_SCRAPING_FILE}")
-        return
-
     if not PROYECTOS_TOTAL_FILE.exists():
-        print(f"ERROR: No se encontro {PROYECTOS_TOTAL_FILE}")
-        return
+        raise FileNotFoundError(f"No se encontro {PROYECTOS_TOTAL_FILE}")
 
-    df_scraping = pd.read_excel(PROYECTOS_SCRAPING_FILE)
+    if df_scraping is None:
+        if not PROYECTOS_SCRAPING_FILE.exists():
+            raise FileNotFoundError(f"No se encontro {PROYECTOS_SCRAPING_FILE}")
+        df_scraping = pd.read_excel(PROYECTOS_SCRAPING_FILE, dtype=str)
+        origen = "proyectos.xlsx"
+    else:
+        df_scraping = df_scraping.copy()
+        origen = "scraping en memoria"
+
     df_total = pd.read_excel(PROYECTOS_TOTAL_FILE)
 
-    print(f"   [OK] proyectos.xlsx (scraping): {len(df_scraping)} proyectos")
+    print(f"   [OK] {origen}: {len(df_scraping)} proyectos")
     print(f"   [OK] proyectos_total.xlsx: {len(df_total)} proyectos")
 
     # =========================================================
@@ -204,7 +218,7 @@ def sync_proyectos(dry_run: bool = False):
 
     if len(nuevos) == 0:
         print(f"\n[OK] No hay proyectos nuevos para agregar. Todo sincronizado!")
-        return
+        return 0
 
     # =========================================================
     # 4. PREPARAR NUEVOS PROYECTOS
@@ -223,6 +237,8 @@ def sync_proyectos(dry_run: bool = False):
         titulo = row["titulo"]
         rol = row.get("rol", "")
         fuente = row.get("fuente", "")
+        if pd.isna(fuente):
+            fuente = ""
         a_inicio = row.get("a_inicio", "")
 
         # Convertir a_inicio a año (int)
@@ -271,8 +287,8 @@ def sync_proyectos(dry_run: bool = False):
     # =========================================================
 
     if dry_run:
-        print(f"\n[3/5] DRY RUN: No se guardaron cambios (usar sin --dry-run para guardar)")
-        return
+        print(f"\n[5/5] DRY RUN: No se guardaron cambios (usar sin --dry-run para guardar)")
+        return len(df_nuevos)
 
     print(f"\n[5/5] Guardando cambios...")
 
@@ -292,6 +308,7 @@ def sync_proyectos(dry_run: bool = False):
     print(f"    Proyectos agregados: {len(df_nuevos)}")
     print(f"\n[WARN]  IMPORTANTE: Los proyectos nuevos tienen 'codigo' y 'ocde_2' vacios.")
     print(f"   Debes asignarlos manualmente en proyectos_total.xlsx")
+    return len(df_nuevos)
 
 
 # =========================================================
@@ -299,6 +316,7 @@ def sync_proyectos(dry_run: bool = False):
 # =========================================================
 
 if __name__ == "__main__":
+    configurar_salida()
     parser = argparse.ArgumentParser(description="Sincronizar proyectos desde scraping a proyectos_total.xlsx")
     parser.add_argument("--dry-run", action="store_true", help="Simular sin guardar cambios")
 

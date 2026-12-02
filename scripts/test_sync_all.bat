@@ -10,9 +10,9 @@ echo Este script ejecuta el sync completo en modo PRUEBA (--dry-run)
 echo NO se modificaran archivos, solo se mostrara que se haria
 echo.
 echo Pasos:
-echo   1. Scraping de proyectos.xlsx (SALTADO en dry-run)
-echo   2. Sincronizacion de proyectos_total.xlsx (simulado)
-echo   3. Sincronizacion de publicaciones_total.xlsx (simulado)
+echo   1. Scraping unico de extranet.ufro.cl (REAL, tarda ~30 min)
+echo   2-3. Proyectos: proyectos.xlsx y proyectos_total.xlsx (simulado)
+echo   4. Publicaciones: publicaciones_total.xlsx (simulado)
 echo.
 pause
 

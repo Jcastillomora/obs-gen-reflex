@@ -30,30 +30,28 @@ import json
 import argparse
 import pandas as pd
 import re
+import shutil
 from pathlib import Path
 from datetime import datetime
-from typing import List, Dict, Set, Tuple
+from typing import List, Dict, Optional, Set, Tuple
 
 # Agregar raíz del proyecto al path para imports
-ROOT = Path(__file__).parent.parent
+ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).parent))
 
 # Imports del proyecto
-from scraper_publicaciones import scrape
+from sync_common import configurar_salida, normalizar_rut_basico, scrape_academicas  # noqa: E402
 
 # ── Rutas ──────────────────────────────────────────────────────────────────────
 ACADEMICAS_FILE = ROOT / "academicas.xlsx"
 OUTPUT_EXCEL = ROOT / "publicaciones_total.xlsx"
-DB_PATH = ROOT / "data" / "ocde.db"
 LAST_SYNC_FILE = ROOT / ".last_sync.json"  # Raíz del proyecto (no OCDE/)
 
 DEFAULT_DELAY = float(os.environ.get("SCRAPER_DELAY", "1.5"))
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
-def normalizar_rut(rut: str) -> str:
-    """Normaliza RUT (quita puntos, K mayúscula, preserva ceros iniciales)"""
-    return str(rut).strip().upper().replace(".", "")
+normalizar_rut = normalizar_rut_basico  # quita puntos, K mayúscula, preserva ceros iniciales
 
 def extraer_año_revista(revista: str) -> str:
     """Extrae año desde campo revista (formato: ..., 2023 ...)"""
@@ -64,50 +62,31 @@ def limpiar_nombre_revista(revista: str) -> str:
     """Limpia nombre de revista (antes de Vol. o primera coma)"""
     return revista.split(",")[0].split("Vol.")[0].strip()
 
-def generar_csv_investigadores(academicas_path: Path) -> Path:
-    """Genera CSV temporal con nombre/apellidos para el scraper"""
-    df = pd.read_excel(academicas_path, dtype=str).fillna("")
+COLUMNAS_PUBLICACIONES = ["año", "titulo", "revista", "rut_ir", "autor", "indexacion"]
 
-    def split_nombre(nombre_completo: str) -> dict:
-        partes = nombre_completo.strip().split()
-        if len(partes) >= 4:
-            return {"nombre": " ".join(partes[:-2]), "apellido1": partes[-2], "apellido2": partes[-1]}
-        elif len(partes) == 3:
-            return {"nombre": partes[0], "apellido1": partes[1], "apellido2": partes[2]}
-        elif len(partes) == 2:
-            return {"nombre": partes[0], "apellido1": partes[1], "apellido2": ""}
-        else:
-            return {"nombre": nombre_completo, "apellido1": "", "apellido2": ""}
 
-    df[["nombre", "apellido1", "apellido2"]] = df["name"].apply(
-        lambda x: pd.Series(split_nombre(x))
-    )
-    df["rut_ir"] = df["rut_ir"].apply(normalizar_rut)
+def cargar_publicaciones_existentes() -> Tuple[pd.DataFrame, Set[Tuple[str, str]]]:
+    """
+    Lee publicaciones_total.xlsx UNA vez.
 
-    csv_path = Path(__file__).parent / "_investigadores_tmp.csv"
-    df[["rut_ir", "nombre", "apellido1", "apellido2"]].to_csv(
-        csv_path, index=False, encoding="utf-8-sig"
-    )
-    return csv_path
+    Returns:
+        (DataFrame existente, set de claves (titulo_lower, rut_ir) para detectar duplicados)
 
-def cargar_publicaciones_existentes() -> Set[Tuple[str, str]]:
-    """Carga publicaciones existentes del Excel como set de (titulo_lower, rut_ir)"""
-    try:
-        if not OUTPUT_EXCEL.exists():
-            print("      [INFO] No existe Excel previo, todas las publicaciones serán nuevas")
-            return set()
+    Raises:
+        Exception si el archivo existe pero no se puede leer (no se asume vacío:
+        eso haría que todas las publicaciones se agreguen duplicadas).
+    """
+    if not OUTPUT_EXCEL.exists():
+        print("      [INFO] No existe Excel previo, todas las publicaciones serán nuevas")
+        return pd.DataFrame(columns=COLUMNAS_PUBLICACIONES), set()
 
-        df = pd.read_excel(OUTPUT_EXCEL, dtype=str).fillna("")
-        df["rut_ir"] = df["rut_ir"].apply(normalizar_rut)
-
-        return {
-            (str(row["titulo"]).lower().strip(), normalizar_rut(row["rut_ir"]))
-            for _, row in df.iterrows()
-            if row.get("titulo") and row.get("rut_ir")
-        }
-    except Exception as e:
-        print(f"      [WARNING] No se pudo leer Excel existente: {e}")
-        return set()
+    df = pd.read_excel(OUTPUT_EXCEL, dtype=str).fillna("")
+    claves = {
+        (str(titulo).lower().strip(), normalizar_rut(rut))
+        for titulo, rut in zip(df["titulo"], df["rut_ir"])
+        if titulo and rut
+    }
+    return df, claves
 
 def procesar_scraping_results(registros: list) -> List[Dict]:
     """Convierte resultados del scraper en lista de dicts para publicaciones"""
@@ -139,146 +118,117 @@ def procesar_scraping_results(registros: list) -> List[Dict]:
 
     return filas
 
-def preparar_dataframe_publicaciones(nuevas: List[Dict]) -> pd.DataFrame:
-    """Convierte lista de publicaciones a DataFrame con columnas correctas."""
-    df = pd.DataFrame(nuevas)
-    # Asegurar orden de columnas consistente con Excel existente
-    columnas_ordenadas = ["año", "titulo", "revista", "rut_ir", "autor", "indexacion"]
-    return df[columnas_ordenadas]
-
 def guardar_fecha_ultimo_sync(publicaciones_nuevas: int, dry_run: bool = False) -> None:
-    """Guarda la fecha del último scraping exitoso en archivo JSON."""
+    """Guarda la fecha del último scraping exitoso en archivo JSON (uso standalone)."""
     if dry_run:
         return
 
     try:
-        # Asegurar que el directorio OCDE existe
-        LAST_SYNC_FILE.parent.mkdir(parents=True, exist_ok=True)
-
         data = {
             "last_sync": datetime.now().isoformat(),
             "publicaciones_nuevas": publicaciones_nuevas,
         }
-
         with open(LAST_SYNC_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
-
         print(f"      Fecha de último sync guardada: {data['last_sync']}")
     except Exception as e:
         print(f"      [WARNING] No se pudo guardar fecha de último sync: {e}")
 
-def actualizar_excel(df_nuevas: pd.DataFrame, dry_run: bool = False) -> int:
-    """Actualiza Excel con publicaciones nuevas (append). Retorna total final."""
-    try:
-        if OUTPUT_EXCEL.exists():
-            df_existente = pd.read_excel(OUTPUT_EXCEL, dtype=str).fillna("")
-            df_combinado = pd.concat([df_existente, df_nuevas], ignore_index=True)
-        else:
-            df_combinado = df_nuevas
+def actualizar_excel(df_existente: pd.DataFrame, df_nuevas: pd.DataFrame, dry_run: bool = False) -> int:
+    """
+    Agrega las publicaciones nuevas al Excel (con backup previo). Retorna total final.
 
-        if dry_run:
-            print(f"      [DRY-RUN] Se agregarían {len(df_nuevas)} publicaciones al Excel")
-            print(f"      [DRY-RUN] Total final: {len(df_combinado)} publicaciones")
-            return len(df_combinado)
+    Raises:
+        Exception si no se puede escribir el Excel.
+    """
+    df_combinado = pd.concat([df_existente, df_nuevas], ignore_index=True)
 
-        # Backup del anterior en /app/data/ (tiene permisos de escritura)
-        if OUTPUT_EXCEL.exists():
-            try:
-                backup_dir = ROOT / "data"
-                backup_dir.mkdir(exist_ok=True)
-                backup = backup_dir / f"publicaciones_total_backup_{datetime.now():%Y%m%d_%H%M}.xlsx"
-                import shutil
-                shutil.copy2(OUTPUT_EXCEL, backup)
-                print(f"      ✓ Backup creado: {backup.name}")
-            except (PermissionError, OSError) as e:
-                # En caso de error, continuar sin backup
-                print(f"      ⚠ Backup omitido (error: {e})")
-                # Leer el Excel existente antes de sobrescribirlo
-            df_existente_temp = pd.read_excel(OUTPUT_EXCEL, dtype=str).fillna("")
-
-        df_combinado.to_excel(OUTPUT_EXCEL, index=False)
-        print(f"      ✓ Excel actualizado: {len(df_combinado)} publicaciones totales ({len(df_nuevas)} nuevas agregadas)")
+    if dry_run:
+        print(f"      [DRY-RUN] Se agregarían {len(df_nuevas)} publicaciones al Excel")
+        print(f"      [DRY-RUN] Total final: {len(df_combinado)} publicaciones")
         return len(df_combinado)
 
-    except Exception as e:
-        print(f"      [ERROR] No se pudo actualizar Excel: {e}")
-        return 0
+    # Backup del anterior en data/ (escribible en Docker)
+    if OUTPUT_EXCEL.exists():
+        try:
+            backup_dir = ROOT / "data"
+            backup_dir.mkdir(exist_ok=True)
+            backup = backup_dir / f"publicaciones_total_backup_{datetime.now():%Y%m%d_%H%M}.xlsx"
+            shutil.copy2(OUTPUT_EXCEL, backup)
+            print(f"      ✓ Backup creado: {backup.name}")
+        except OSError as e:
+            print(f"      ⚠ Backup omitido (error: {e})")
+
+    df_combinado.to_excel(OUTPUT_EXCEL, index=False)
+    print(f"      ✓ Excel actualizado: {len(df_combinado)} publicaciones totales ({len(df_nuevas)} nuevas agregadas)")
+    return len(df_combinado)
 
 # ── Main ───────────────────────────────────────────────────────────────────────
-def main(delay: float = DEFAULT_DELAY, dry_run: bool = False):
+def main(delay: float = DEFAULT_DELAY, dry_run: bool = False,
+         registros: Optional[list] = None, guardar_fecha: bool = True) -> int:
+    """
+    Sincroniza publicaciones_total.xlsx.
+
+    Args:
+        delay: Segundos entre requests (solo si hay que scrapear)
+        dry_run: Si True, no modifica archivos
+        registros: Resultado de scrape_academicas(). Si es None, se scrapea aquí.
+        guardar_fecha: Si True, escribe .last_sync.json (el orquestador lo hace él mismo)
+
+    Returns:
+        Cantidad de publicaciones nuevas.
+    """
     inicio = datetime.now()
     print("=" * 80)
     print(f"[{inicio:%Y-%m-%d %H:%M}] Sync de publicaciones iniciado")
     print("=" * 80)
 
-    # 1. Verificar archivos
-    if not ACADEMICAS_FILE.exists():
-        print(f"[ERROR] No se encontró {ACADEMICAS_FILE}")
-        sys.exit(1)
-
-    # 2. Cargar publicaciones existentes
-    print("\n[1/6] Cargando publicaciones existentes del Excel...")
-    existentes = cargar_publicaciones_existentes()
+    print("\n[1/4] Cargando publicaciones existentes del Excel...")
+    df_existente, existentes = cargar_publicaciones_existentes()
     print(f"      {len(existentes)} publicaciones existentes")
 
-    # 3. Generar CSV de investigadores
-    print("\n[2/6] Generando CSV de investigadores...")
-    csv_path = generar_csv_investigadores(ACADEMICAS_FILE)
-    df_investigadores = pd.read_csv(csv_path)
-    print(f"      {len(df_investigadores)} investigadoras")
-
-    try:
-        # 4. Ejecutar scraper
-        print(f"\n[3/6] Scrapeando extranet.ufro.cl (delay={delay}s)...")
-        registros = scrape(str(csv_path), delay=delay)
+    if registros is None:
+        print(f"\n[2/4] Scrapeando extranet.ufro.cl (delay={delay}s)...")
+        registros = scrape_academicas(ACADEMICAS_FILE, delay=delay)
         print(f"      {len(registros)} CVs procesados")
+    else:
+        print(f"\n[2/4] Usando scraping ya realizado: {len(registros)} CVs")
 
-        # 5. Procesar resultados
-        print("\n[4/6] Procesando publicaciones scrapeadas...")
-        filas_scrapeadas = procesar_scraping_results(registros)
-        print(f"      {len(filas_scrapeadas)} publicaciones scrapeadas")
+    print("\n[3/4] Procesando publicaciones y filtrando duplicados...")
+    filas_scrapeadas = procesar_scraping_results(registros)
+    nuevas = []
+    for pub in filas_scrapeadas:
+        key = (pub["titulo"].lower().strip(), normalizar_rut(pub["rut_ir"]))
+        if key not in existentes:
+            existentes.add(key)  # evita duplicados dentro del mismo scraping
+            nuevas.append(pub)
 
-        # 6. Filtrar duplicados
-        print("\n[5/6] Filtrando duplicados...")
-        nuevas = []
-        for pub in filas_scrapeadas:
-            key = (pub["titulo"].lower().strip(), normalizar_rut(pub["rut_ir"]))
-            if key not in existentes:
-                nuevas.append(pub)
+    print(f"      {len(filas_scrapeadas)} publicaciones scrapeadas")
+    print(f"      {len(nuevas)} publicaciones NUEVAS")
+    print(f"      {len(filas_scrapeadas) - len(nuevas)} duplicados ignorados")
 
-        print(f"      {len(nuevas)} publicaciones NUEVAS")
-        print(f"      {len(filas_scrapeadas) - len(nuevas)} duplicados ignorados")
+    if nuevas:
+        print(f"\n[4/4] Actualizando Excel...")
+        df_nuevas = pd.DataFrame(nuevas, columns=COLUMNAS_PUBLICACIONES)
+        actualizar_excel(df_existente, df_nuevas, dry_run=dry_run)
+    else:
+        print("\n[4/4] No hay publicaciones nuevas para insertar")
 
-        if len(nuevas) == 0:
-            print("\n[OK] No hay publicaciones nuevas para insertar")
-            return
-
-        # 7. Actualizar Excel
-        print(f"\n[6/6] Actualizando Excel...")
-        df_nuevas = preparar_dataframe_publicaciones(nuevas)
-        total_final = actualizar_excel(df_nuevas, dry_run=dry_run)
-
-        if not dry_run and total_final > 0:
-            print(f"      {len(nuevas)} publicaciones agregadas")
-            print(f"      Total en Excel: {total_final}")
-            # Guardar fecha del último sync exitoso
-            guardar_fecha_ultimo_sync(publicaciones_nuevas=len(nuevas), dry_run=dry_run)
-
-    finally:
-        # Limpiar CSV temporal
-        if csv_path.exists():
-            csv_path.unlink()
+    if guardar_fecha:
+        guardar_fecha_ultimo_sync(publicaciones_nuevas=len(nuevas), dry_run=dry_run)
 
     fin = datetime.now()
     print("\n" + "=" * 80)
-    print(f"[{fin:%Y-%m-%d %H:%M}] Sync completado en {(fin - inicio).seconds}s")
+    print(f"[{fin:%Y-%m-%d %H:%M}] Sync de publicaciones completado en {(fin - inicio).seconds}s")
     print("=" * 80)
+    return len(nuevas)
 
 
 if __name__ == "__main__":
+    configurar_salida()
     parser = argparse.ArgumentParser(description="Sync semanal de publicaciones")
     parser.add_argument("--delay", type=float, default=DEFAULT_DELAY, help="Delay entre requests (seg)")
-    parser.add_argument("--dry-run", action="store_true", help="Simula sin insertar en DB")
+    parser.add_argument("--dry-run", action="store_true", help="Simula sin modificar el Excel")
     args = parser.parse_args()
 
     main(delay=args.delay, dry_run=args.dry_run)

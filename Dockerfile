@@ -40,6 +40,11 @@ RUN mv .web/build/client /tmp/client && rm -rf .web && mkdir -p .web/build && mv
 
 # Stage 2: copy artifacts into slim image 
 FROM python:3.13-slim
+# Zona horaria de Chile para fechas de sync (.last_sync.json), logs y backups.
+# Las imágenes slim no siempre incluyen tzdata, así que se instala explícitamente.
+RUN apt-get update && apt-get install -y --no-install-recommends tzdata \
+    && rm -rf /var/lib/apt/lists/*
+ENV TZ=America/Santiago
 WORKDIR /app
 RUN adduser --disabled-password --home /app reflex
 COPY --chown=reflex --from=init /app /app
