@@ -18,6 +18,7 @@ Nota: Este script se debe ejecutar ANTES de sync_proyectos_to_db.py
 import argparse
 import json
 import re
+import tempfile
 from pathlib import Path
 from datetime import datetime
 import pandas as pd
@@ -137,7 +138,8 @@ def update_proyectos(delay: float = 1.5):
     print(f"   Delay entre requests: {delay} segundos\n")
 
     # Guardar DataFrame en CSV temporal para el scraper
-    temp_csv = ROOT / "academicas_temp.csv"
+    # Usar el directorio temporal del sistema: en Docker, /app no es escribible por el usuario 'reflex'
+    temp_csv = Path(tempfile.gettempdir()) / "academicas_temp.csv"
     df_scraping.to_csv(temp_csv, index=False)
 
     try:
@@ -201,7 +203,10 @@ def update_proyectos(delay: float = 1.5):
     # Crear backup si existe
     if PROYECTOS_OUTPUT.exists():
         timestamp = datetime.now().strftime("%Y%m%d_%H%M")
-        backup_path = PROYECTOS_OUTPUT.parent / f"proyectos_backup_{timestamp}.xlsx"
+        # Guardar backups en data/ (escribible en Docker), igual que los otros scripts de sync
+        backup_dir = ROOT / "data"
+        backup_dir.mkdir(exist_ok=True)
+        backup_path = backup_dir / f"proyectos_backup_{timestamp}.xlsx"
 
         import shutil
         shutil.copy2(PROYECTOS_OUTPUT, backup_path)
