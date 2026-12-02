@@ -94,8 +94,6 @@ class AdminState(rx.State):
 
     is_uploading: bool = False
     upload_status: str = ""
-    sync_status: str = ""
-    is_syncing: bool = False
 
     pub_upload_status: str = ""
     is_uploading_pub: bool = False
@@ -295,42 +293,3 @@ class AdminState(rx.State):
             self.pub_upload_status = f"❌ Error: {e}"
         finally:
             self.is_uploading_pub = False
-
-    @rx.event
-    async def sincronizar_publicaciones(self):
-        """Ejecuta el script de sync en segundo plano y recarga el DataCache."""
-        import subprocess
-        import sys
-        from pathlib import Path
-
-        self.is_syncing = True
-        self.sync_status = "Sincronizando publicaciones..."
-        yield
-
-        script = Path(__file__).parent.parent.parent / "scripts" / "sync_publicaciones.py"
-        if not script.exists():
-            self.sync_status = f"Error: script no encontrado en {script}"
-            self.is_syncing = False
-            return
-
-        try:
-            result = await asyncio.to_thread(
-                subprocess.run,
-                [sys.executable, str(script)],
-                capture_output=True,
-                text=True,
-                timeout=600,
-            )
-            if result.returncode == 0:
-                # Recargar DataCache sin reiniciar servidor
-                from .data_cache import DataCache
-                total = await asyncio.to_thread(DataCache.reload_publicaciones)
-                self.sync_status = f"✅ Sync completada — {total} publicaciones cargadas"
-            else:
-                self.sync_status = f"❌ Error en sync: {result.stderr[-300:]}"
-        except subprocess.TimeoutExpired:
-            self.sync_status = "❌ Timeout: el scraper tardó más de 10 min"
-        except Exception as e:
-            self.sync_status = f"❌ Error inesperado: {e}"
-        finally:
-            self.is_syncing = False

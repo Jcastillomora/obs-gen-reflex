@@ -304,46 +304,6 @@ def pub_sync_card() -> rx.Component:
                     ),
                 ),
             ),
-            rx.separator(width="100%"),
-            rx.vstack(
-                rx.text("Sincronización automática", weight="bold", size="3"),
-                rx.text(
-                    "Ejecuta el scraper directamente desde el servidor. "
-                    "Requiere acceso a extranet.ufro.cl y puede tardar varios minutos.",
-                    size="2",
-                    class_name="text-gray-500",
-                ),
-                rx.button(
-                    rx.cond(
-                        AdminState.is_syncing,
-                        rx.hstack(rx.spinner(size="2"), rx.text("Sincronizando..."), spacing="2"),
-                        rx.hstack(rx.icon("refresh-cw", size=16), rx.text("Sincronizar desde extranet"), spacing="2"),
-                    ),
-                    on_click=AdminState.sincronizar_publicaciones,
-                    disabled=AdminState.is_syncing,
-                    color_scheme="blue",
-                    variant="soft",
-                ),
-                rx.cond(
-                    AdminState.sync_status != "",
-                    rx.callout(
-                        AdminState.sync_status,
-                        icon=rx.cond(
-                            AdminState.sync_status.contains("✅"),
-                            "check",
-                            "alert-circle",
-                        ),
-                        color_scheme=rx.cond(
-                            AdminState.sync_status.contains("✅"),
-                            "green",
-                            "tomato",
-                        ),
-                        size="1",
-                    ),
-                ),
-                spacing="3",
-                width="100%",
-            ),
             spacing="4",
             width="100%",
         ),

@@ -28,3 +28,6 @@ proyectos.xlsx
 .compliance/
 skills-lock.json
 2026-*.txt
+
+# Dependencias de Node (las instala el build de Reflex)
+node_modules/
