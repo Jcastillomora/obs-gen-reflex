@@ -17,6 +17,9 @@ from datetime import datetime
 from urllib.parse import quote
 from .data_items import all_items
 from .data_cache import DataCache  # Caché compartido
+from .disciplinas import sin_tildes
+from .seo_profiles import descripcion_perfil, titulo_perfil
+from ..seo import SITE_NAME
 from .models import Investigador, Publicaciones, Proyectos, Documento, Libros
 from typing import Dict, List, Optional
 from sqlmodel import select
@@ -248,7 +251,7 @@ class State(rx.State):
                     inv for inv in self.investigadores
                     if (term in str(inv.id))
                     or (term in (inv.nombre + " " + inv.apellido1 + " " + inv.apellido2).lower())
-                    or (term in inv.ocde_2.lower())
+                    or (sin_tildes(term) in sin_tildes(inv.ocde_2))
                 ]
             else:
                 filtered = self.investigadores
@@ -299,6 +302,11 @@ class State(rx.State):
     @rx.var
     def sorted_selected_areas(self) -> list[str]:
         return sorted(self.selected_areas)
+
+    @rx.event
+    def update_selected_area_temp(self, value: str):
+        """Update the temporary selected area value."""
+        self.selected_area_temp = value
 
     @rx.event
     def add_selected_area(self):
@@ -379,21 +387,34 @@ class State(rx.State):
 
     @rx.var
     def current_investigator(self) -> Optional[Investigador]:
-        id_param = self.router.page.params.get("id", "")
+        id_param = self.router._page.params.get("id", "")
         if not id_param:
             return None
         try:
             search_id = int(id_param)
         except ValueError:
             return None
-        for inv in self.investigadores:
-            if inv.id == search_id:
-                return inv
-        return None
+        # Buscar en DataCache (no en self.investigadores): esa lista solo se llena al
+        # visitar /investigadoras, y un enlace directo al perfil la encontraría vacía.
+        row = DataCache.get_investigador_by_id(search_id)
+        return Investigador(**row) if row else None
 
     @rx.var
     def current_investigator_is_none(self) -> bool:
         return self.current_investigator is None
+
+    @rx.var
+    def seo_profile_title(self) -> str:
+        """<title> del perfil; igual al que inyecta el backend (seo_profiles)."""
+        if self.current_investigator_is_none:
+            return f"Perfil de investigadora | {SITE_NAME}"
+        return titulo_perfil(self.current_investigator.model_dump())
+
+    @rx.var
+    def seo_profile_description(self) -> str:
+        if self.current_investigator_is_none:
+            return "Perfil de investigadora de la Universidad de La Frontera."
+        return descripcion_perfil(self.current_investigator.model_dump())
 
     # =========================================================
     # load_academicas - Requerido por OCDE.py línea 225
@@ -902,7 +923,7 @@ class State(rx.State):
             self.search_rol = ""
 
         for area in self.all_areas:
-            if any(word in area.lower() for word in query.split()):
+            if any(sin_tildes(word) in sin_tildes(area) for word in query.split()):
                 detected_areas.append(area)
 
         has_numeric_filter = proyecto_match or pub_match or rol_co_match or rol_ir_match

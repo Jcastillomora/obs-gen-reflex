@@ -82,7 +82,7 @@ def areas_selector() -> rx.Component:
             rx.flex(
                 rx.select(
                     items=State.sorted_areas,
-                    on_change=lambda e: State.set_selected_area_temp(e),
+                    on_change=State.update_selected_area_temp,
                     placeholder="Selecciona un área",
                     size="2",
                     color_scheme="indigo",

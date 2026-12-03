@@ -30,7 +30,13 @@ COPY . .
 RUN mkdir -p /app/data /app/assets/uploads /app/.states
 
 # Deploy templates and prepare app
+# PYTHONUTF8: Reflex 0.11 lee CLAUDE.md (con tildes) al hacer `reflex init`; sin UTF-8 falla.
+ENV PYTHONUTF8=1
 RUN reflex init
+
+# URL pública: el SitemapPlugin la usa para generar URLs absolutas en sitemap.xml
+# (solo en esta etapa de build; no afecta al contenedor final).
+ENV REFLEX_DEPLOY_URL=https://observatoriogeneroyciencia.ufro.cl
 
 # Export static copy of frontend to /app/.web/build/client
 RUN reflex export --frontend-only --no-zip

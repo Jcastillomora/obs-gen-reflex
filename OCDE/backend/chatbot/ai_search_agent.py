@@ -19,6 +19,8 @@ from agno.agent import Agent
 from agno.models.anthropic import Claude
 from agno.tools.decorator import tool
 
+from ..disciplinas import corregir_lista, separar, sin_tildes
+
 # Importar caché compartido
 try:
     from ..data_cache import DataCache
@@ -133,11 +135,11 @@ def buscar_investigadoras_por_area(area: str) -> str:
     if not USE_SHARED_CACHE or not DataCache.is_initialized():
         return "Datos no disponibles"
 
-    area_lower = area.lower()
+    area_lower = sin_tildes(area)
     resultados = []
     for inv in DataCache.investigadores_list:
         ocde = str(inv.get("ocde_2", ""))
-        if area_lower in ocde.lower():
+        if area_lower in sin_tildes(ocde):
             nombre = (
                 f"{inv.get('nombre', '')} {inv.get('apellido1', '')} {inv.get('apellido2', '')}".strip()
             )
@@ -384,20 +386,10 @@ class AgnoSearchAgent:
         df_academicas["grado_mayor"] = (
             df_academicas["grado_mayor"].astype(str).replace("nan", "INVESTIGADORA")
         )
-        df_academicas["ocde_2"] = (
-            df_academicas["ocde_2"]
-            .astype(str)
-            .apply(lambda x: ", ".join(x.split("#")) if x and x != "nan" else "")
-        )
+        df_academicas["ocde_2"] = df_academicas["ocde_2"].apply(corregir_lista)
 
         self.all_areas = sorted(
-            df_academicas["ocde_2"]
-            .dropna()
-            .str.split(",")
-            .explode()
-            .str.strip()
-            .unique()
-            .tolist()
+            {d for v in df_academicas["ocde_2"].dropna() for d in separar(v)}
         )
         self.investigadores_data = df_academicas.to_dict("records")
 
@@ -498,7 +490,7 @@ class AgnoSearchAgent:
 
             detected_areas = [
                 area for area in self.all_areas
-                if any(word in area.lower() for word in query_lower.split())
+                if any(sin_tildes(word) in sin_tildes(area) for word in query_lower.split())
             ]
             search_terms = [w for w in query_lower.split() if len(w) > 2]
 

@@ -161,6 +161,10 @@ Excel files are **not** committed to git (see `.gitignore`). They must be presen
 
 Always use `DataCache` methods rather than reading Excel files directly in state handlers.
 
+### Disciplinas OCDE (`ocde_2`)
+
+`OCDE/backend/disciplinas.py` corrige los nombres al cargar en `DataCache`: tildes, "INGENERIA" → "INGENIERÍA" y el paréntesis que le falta a "ARTE (ARTES, …, MÚSICA)". No hace falta editar los Excel. Los nombres oficiales llevan comas ("AGRICULTURA, SILVICULTURA Y PESCA"), así que la lista de disciplinas de una investigadora se une con `"; "`. **Nunca separar `ocde_2` por coma**: usar `separar()`. Para comparar textos, usar `sin_tildes()`.
+
 ### Filtering Pipeline (`filtered_investigators`)
 
 Filters are applied in sequence inside the `@rx.var` computed property:
@@ -173,6 +177,13 @@ Filters are applied in sequence inside the `@rx.var` computed property:
 ### AI Features
 
 The AI search agent (`ai_search_agent.py`) uses the **Agno** framework with **Anthropic Claude**. It accesses `DataCache` directly (no duplicate file I/O) and returns ranked researcher results with natural-language explanations.
+
+## SEO
+
+- `OCDE/seo.py` — `seo_page(ruta, título, descripción)` entrega title, description, Open Graph, Twitter y canonical para cada `@rx.page`. La portada agrega JSON-LD (ResearchOrganization + WebSite). Imagen para redes sociales: `assets/og_image.jpg` (1200×630).
+- **Perfiles `/investigadora/[id]`**: el frontend estático solo tiene un HTML vacío. `OCDE/backend/seo_profiles.py` (montado con `api_transformer` en `rx.App`) entrega ese HTML con metadatos, JSON-LD ProfilePage/Person y un resumen oculto del perfil, y también sirve `/sitemap-investigadoras.xml`. **Requiere** la regla `@seo_routes` del `Caddyfile`; sin ella, Caddy sirve el HTML vacío. Nunca expone RUT ni email.
+- `State.current_investigator` busca en `DataCache` (no en `self.investigadores`) para que los enlaces directos a un perfil funcionen.
+- `assets/robots.txt` declara los dos sitemaps. El `Dockerfile` define `REFLEX_DEPLOY_URL` en la etapa de build para que `sitemap.xml` tenga URLs absolutas.
 
 ## Tech Stack
 

@@ -7,6 +7,13 @@ handle @backend_routes {
         reverse_proxy app:8000
 }
 
+# SEO: perfiles con metadatos/JSON-LD generados en el backend + sitemap de perfiles
+# (OCDE/backend/seo_profiles.py). La app React se hidrata igual sobre ese HTML.
+@seo_routes path /investigadora/* /sitemap-investigadoras.xml
+handle @seo_routes {
+        reverse_proxy app:8000
+}
+
 root * /srv
 route {
         try_files {path} {path}.html {path}/ /404.html

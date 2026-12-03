@@ -345,7 +345,7 @@ def superbanner():
                 ),
                 rx.badge(
                     rx.link(
-                        rx.icon("linkedin", size=30, class_name="text-4xl"),
+                        rx.icon("briefcase", size=30, class_name="text-4xl"),  # LinkedIn
                         href="https://www.linkedin.com/in/generoencienciaufro/",
                         class_name="text-white"
                     ),
@@ -355,7 +355,7 @@ def superbanner():
                     ),
                 rx.badge(
                     rx.link(
-                        rx.icon("instagram", size=30, class_name="text-4xl"),
+                        rx.icon("camera", size=30, class_name="text-4xl"),  # Instagram
                         href="https://www.instagram.com/generoenciencia.ufro/",
                         class_name="text-white"
                     ),

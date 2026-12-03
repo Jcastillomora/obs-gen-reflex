@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+
+Sitemap: https://observatoriogeneroyciencia.ufro.cl/sitemap.xml
+Sitemap: https://observatoriogeneroyciencia.ufro.cl/sitemap-investigadoras.xml

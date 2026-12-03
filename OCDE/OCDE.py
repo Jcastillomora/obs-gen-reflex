@@ -10,7 +10,7 @@ from .views.stats import stats_ui
 from .views.footer import footer
 from .views.searchbar import navbar_searchbar, navbar_searchbar_notsearch
 from .views.repositorio import repo_menu
-from .views.admin import admin_page
+# from .views.admin import admin_page  # Temporalmente comentado por incompatibilidad de reflex-clerk
 from .views.home import (
     huincha,
     contenido_home,
@@ -22,12 +22,16 @@ from .views.home import (
 from .views.carousel import carousel
 from .views.filtros import areas_selector
 from .components.chatbot import chatbot_assistant
+from .seo import OG_IMAGE, seo_page
+from .backend.seo_profiles import seo_api
 import reflex as rx
 from reflex.components.core.breakpoints import Breakpoints
 
 
 # Página de inicio
-@rx.page(route="/", title="Inicio")
+@rx.page(route="/", **seo_page("/", "Inicio",
+    "Observatorio de Género y Ciencia Universidad de La Frontera: datos, indicadores y "
+    "visibilización de las investigadoras, sus proyectos y publicaciones científicas."))
 def obs_inicio():
     return rx.vstack(
         huincha(),
@@ -43,7 +47,9 @@ def obs_inicio():
 
 
 # Página de indicadores
-@rx.page(route="/obs_indicadores", title="Indicadores")
+@rx.page(route="/obs_indicadores", **seo_page("/obs_indicadores", "Indicadores de género",
+    "Indicadores de género en investigación de la UFRO: participación de mujeres en proyectos, "
+    "publicaciones y clasificación por áreas del conocimiento OCDE."))
 def obs_indicadores():
     return rx.vstack(
         huincha(),
@@ -91,7 +97,9 @@ def obs_indicadores():
 
 
 # Página de indicadores
-@rx.page(route="/obs_otros_indicadores", title="Otros Indicadores")
+@rx.page(route="/obs_otros_indicadores", **seo_page("/obs_otros_indicadores", "Otros indicadores",
+    "Indicadores complementarios sobre equidad de género en la academia y la investigación "
+    "de la Universidad de La Frontera."))
 def obs_otros_indicadores():
     return rx.vstack(
         huincha(),
@@ -137,7 +145,9 @@ def obs_otros_indicadores():
         class_name="w-full bg-white",
     )
 
-@rx.page(route="/huella_genero", title="Huella de Género")
+@rx.page(route="/huella_genero", **seo_page("/huella_genero", "Huella de Género",
+    "Huella de Género UFRO: medición de la perspectiva de género en la actividad académica "
+    "y científica de la Universidad de La Frontera."))
 def obs_otros_indicadores():
     return rx.vstack(
         huincha(),
@@ -182,9 +192,12 @@ def obs_otros_indicadores():
         spacing="0",
         class_name="w-full bg-white",
     )
+
 
 # Página de repositorio
-@rx.page(route="/obs_repositorio", title="Repositorio", on_load=State.load_repositorio)
+@rx.page(route="/obs_repositorio", on_load=State.load_repositorio, **seo_page("/obs_repositorio", "Repositorio",
+    "Repositorio de documentos y reportes sobre género y ciencia del Observatorio "
+    "de la Universidad de La Frontera."))
 def obs_repositorio():
     return rx.vstack(
         huincha(),
@@ -206,7 +219,8 @@ def obs_repositorio():
 
 
 # Página de contacto
-@rx.page(route="/obs_contacto", title="Contacto")
+@rx.page(route="/obs_contacto", **seo_page("/obs_contacto", "Contacto",
+    "Contacta al Observatorio de Género y Ciencia de la Universidad de La Frontera, Temuco, Chile."))
 def obs_contacto():
     return rx.vstack(
         huincha(),
@@ -258,7 +272,9 @@ def obs_contacto():
 
 
 # Página de investigadores
-@rx.page(route="/investigadoras", title="Investigadoras", on_load=State.load_academicas)
+@rx.page(route="/investigadoras", on_load=State.load_academicas, **seo_page("/investigadoras", "Investigadoras",
+    "Directorio de investigadoras de la Universidad de La Frontera: busca por nombre, área OCDE, "
+    "proyectos y publicaciones científicas."))
 def academicas():
     return rx.vstack(
         huincha(),
@@ -424,6 +440,11 @@ def adaptive_badge(item: rx.Var[str]) -> rx.Component:
 # Página perfil del investigador
 @rx.page(
     route="/investigadora/[id]",
+    # Título/descripción reactivos al id. En producción, el backend además entrega este
+    # mismo HTML con metadatos, JSON-LD y resumen ya incluidos (backend/seo_profiles.py).
+    title=State.seo_profile_title,
+    description=State.seo_profile_description,
+    image=OG_IMAGE,
     on_load=[State.load_entries_pub, State.load_entries, State.load_grid_data, State.load_entries_libros],
 )
 def investigator_page():
@@ -506,7 +527,7 @@ def investigator_page():
                                 State.current_investigator.ocde_2,
                                 rx.flex(
                                     rx.foreach(
-                                        State.current_investigator.ocde_2.split(","),
+                                        State.current_investigator.ocde_2.split(";"),
                                         adaptive_badge,
                                     ),
                                     wrap="wrap",
@@ -618,7 +639,7 @@ def investigator_page():
                             State.current_investigator.ocde_2,
                             rx.flex(
                                 rx.foreach(
-                                    State.current_investigator.ocde_2.split(","),
+                                    State.current_investigator.ocde_2.split(";"),
                                     adaptive_badge,
                                 ),
                                 wrap="wrap",
@@ -731,9 +752,10 @@ def investigator_page():
 
 
 # Panel administrativo (protegido por Clerk)
-@rx.page(route="/admin", title="Admin", on_load=AdminState.load_documents)
-def obs_admin():
-    return admin_page()
+# Temporalmente comentado por incompatibilidad de reflex-clerk con Reflex 0.11
+# @rx.page(route="/admin", title="Admin", on_load=AdminState.load_documents)
+# def obs_admin():
+#     return admin_page()
 
 
 # Estilos personalizados
@@ -763,6 +785,9 @@ base_style = {
 
 # Aplicación principal de Reflex, backend y frontend
 app = rx.App(
+    html_lang="es",
+    # Rutas SEO del backend: /investigadora/{id} con metadatos y /sitemap-investigadoras.xml
+    api_transformer=seo_api,
     style=base_style,
     stylesheets=base_stylesheets,
     theme=rx.theme(

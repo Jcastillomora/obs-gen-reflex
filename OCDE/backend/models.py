@@ -3,7 +3,7 @@ from typing import Optional, List
 from datetime import datetime
 
 # modelo de la base de datos para los investigadores
-class Investigador(rx.Base):
+class Investigador(rx.Model):
     id: int
     rut_ir: str
     nombre: str
@@ -24,7 +24,7 @@ class Investigador(rx.Base):
     # linea: Optional[str] = None
 
 # modelo de la base de datos para las publicaciones
-class Publicaciones(rx.Base):
+class Publicaciones(rx.Model):
     año: str = "Sin info"
     titulo: str = "Sin info"
     revista: str = "Sin info"
@@ -39,7 +39,7 @@ class Publicaciones(rx.Base):
     # doi: str
 
 # modelo de la base de datos para los proyectos
-class Proyectos(rx.Base):
+class Proyectos(rx.Model):
     titulo: str = ""
     rol: str = ""
     fuente: str = ""
@@ -55,7 +55,7 @@ class Proyectos(rx.Base):
 
 
 # modelo de la base de datos para los libros
-class Libros(rx.Base):
+class Libros(rx.Model):
     rut_ir: str = ""
     titulo: str = "Sin info"
     tipo: str = "Sin info"        # "libro" | "capitulo de libro"

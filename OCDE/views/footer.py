@@ -61,10 +61,10 @@ def social_link(icon: str, href: str) -> rx.Component:
 
 def socials() -> rx.Component:
     return rx.flex(
-        social_link("instagram", "/#"),
+        social_link("camera", "/#"),  # Instagram
         social_link("twitter", "/#"),
         social_link("facebook", "/#"),
-        social_link("linkedin", "/#"),
+        social_link("briefcase", "/#"),  # LinkedIn
         spacing="3",
         justify_content=["center", "center", "end"],
         width="100%",

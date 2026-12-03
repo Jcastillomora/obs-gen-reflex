@@ -12,6 +12,8 @@ from typing import Dict, List, Optional, Set
 import logging
 import os
 
+from .disciplinas import corregir_lista, separar
+
 logger = logging.getLogger(__name__)
 
 
@@ -57,6 +59,7 @@ class DataCache:
     publicaciones_list: List[dict] = []
     proyectos_list: List[dict] = []
     investigadores_list: List[dict] = []
+    _investigador_by_id: Optional[Dict[int, dict]] = None
     libros_list: List[dict] = []
     
     # Áreas únicas
@@ -188,11 +191,10 @@ class DataCache:
         df["grado_mayor"] = df["grado_mayor"].astype(str)
         df["grado_mayor"] = df["grado_mayor"].replace("nan", "INVESTIGADORA")
         df["grado_mayor"] = df["grado_mayor"].replace("", "INVESTIGADORA")
-        df["ocde_2"] = (
-            df["ocde_2"]
-            .astype(str)
-            .apply(lambda x: " ,".join(x.split("#")) if x and x != "nan" else "")
-        )
+        # Separador '#' -> '; ' (los nombres OCDE llevan comas) y corrección de tildes/errores
+        df["ocde_2"] = df["ocde_2"].apply(corregir_lista)
+        if "ocde_3" in df.columns:
+            df["ocde_3"] = df["ocde_3"].apply(lambda v: corregir_lista(v) or None)
 
         # Dividir 'name' en nombre, apellido1, apellido2
         def _split_name(nombre_completo: str) -> tuple:
@@ -217,7 +219,7 @@ class DataCache:
 
         # Extraer áreas únicas
         cls.all_areas = sorted(
-            df["ocde_2"].dropna().str.split(",").explode().str.strip().unique().tolist()
+            {d for v in df["ocde_2"].dropna() for d in separar(v)}
         )
     
     @classmethod
@@ -232,7 +234,7 @@ class DataCache:
         df = df[df["rut_ir"] != "000000000"]
 
         df["año"] = pd.to_numeric(df["año"], errors="coerce").fillna(0).astype(int).astype(str).replace("0", "")
-        df["ocde_2"] = df["ocde_2"].fillna("SIN INFO")
+        df["ocde_2"] = df["ocde_2"].apply(corregir_lista).replace("", "SIN INFO")
         df["rol"] = df["rol"].fillna("Sin Info")
         df["tipo_proyecto"] = df["tipo_proyecto"].fillna("").astype(str).str.strip()
         cls.df_proyectos = df
@@ -513,6 +515,15 @@ class DataCache:
     def get_libros_by_rut(cls, rut: str) -> pd.DataFrame:
         """Obtiene DataFrame de libros por RUT."""
         return cls.libros_by_rut.get(str(rut), pd.DataFrame())
+
+    @classmethod
+    def get_investigador_by_id(cls, investigador_id: int) -> Optional[dict]:
+        """Fila de academicas por id (inicializa el caché si hace falta)."""
+        if not cls._initialized:
+            cls.initialize()
+        if cls._investigador_by_id is None or len(cls._investigador_by_id) != len(cls.investigadores_list):
+            cls._investigador_by_id = {int(r["id"]): r for r in cls.investigadores_list}
+        return cls._investigador_by_id.get(int(investigador_id))
 
     @classmethod
     def get_proyectos_extra_by_rut(cls, rut: str) -> pd.DataFrame:
