@@ -163,7 +163,7 @@ Always use `DataCache` methods rather than reading Excel files directly in state
 
 ### Disciplinas OCDE (`ocde_2`)
 
-`OCDE/backend/disciplinas.py` corrige los nombres al cargar en `DataCache`: tildes, "INGENERIA" → "INGENIERÍA" y el paréntesis que le falta a "ARTE (ARTES, …, MÚSICA)". No hace falta editar los Excel. Los nombres oficiales llevan comas ("AGRICULTURA, SILVICULTURA Y PESCA"), así que la lista de disciplinas de una investigadora se une con `"; "`. **Nunca separar `ocde_2` por coma**: usar `separar()`. Para comparar textos, usar `sin_tildes()`.
+`OCDE/backend/disciplinas.py` corrige los nombres al cargar en `DataCache`: tildes, "INGENERIA" → "INGENIERÍA" y el paréntesis que le falta a "ARTE (ARTES, …, MÚSICA)". No hace falta editar los Excel. Los nombres oficiales llevan comas ("AGRICULTURA, SILVICULTURA Y PESCA"), así que la lista de disciplinas de una investigadora se une con `"; "`. **Nunca separar `ocde_2` por coma**: usar `separar()`. Para comparar textos, usar `sin_tildes()`. `area_ocde()` da el área OCDE nivel 1 de cada disciplina (claves de `data_items.disciplinas_dict`, que les da color); la usan las pills del perfil (`views/perfil_card.py`).
 
 ### Filtering Pipeline (`filtered_investigators`)
 

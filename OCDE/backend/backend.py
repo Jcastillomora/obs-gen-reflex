@@ -17,7 +17,7 @@ from datetime import datetime
 from urllib.parse import quote
 from .data_items import all_items
 from .data_cache import DataCache  # Caché compartido
-from .disciplinas import sin_tildes
+from .disciplinas import area_ocde, separar, sin_tildes, tipo_oracion
 from .seo_profiles import descripcion_perfil, titulo_perfil
 from ..seo import SITE_NAME
 from .models import Investigador, Publicaciones, Proyectos, Documento, Libros
@@ -400,6 +400,28 @@ class State(rx.State):
         return Investigador(**row) if row else None
 
     @rx.var
+    def disciplinas_perfil(self) -> list[dict[str, str]]:
+        """Disciplinas OCDE nivel 2 del perfil, con su área nivel 1 (para las pills de la card).
+
+        `area` es una clave de `data_items.disciplinas_dict` (color del área) o "" si no está clasificada.
+        """
+        if self.current_investigator_is_none:
+            return []
+        return [
+            {"nombre": tipo_oracion(d), "area": area_ocde(d)}
+            for d in separar(self.current_investigator.ocde_2)
+        ]
+
+    @rx.var
+    def areas_perfil(self) -> list[str]:
+        """Áreas OCDE nivel 1 presentes en el perfil, sin repetir (leyenda de las pills)."""
+        areas: list[str] = []
+        for d in self.disciplinas_perfil:
+            if d["area"] and d["area"] not in areas:
+                areas.append(d["area"])
+        return areas
+
+    @rx.var
     def current_investigator_is_none(self) -> bool:
         return self.current_investigator is None
 
@@ -421,11 +443,11 @@ class State(rx.State):
     # =========================================================
     
     @rx.event
-    def load_academicas(self):
+    async def load_academicas(self):
         """Carga lista de investigadoras usando DataCache compartido."""
-        # Inicializar caché si no está listo
-        if not DataCache.is_initialized():
-            DataCache.initialize()
+        # Normalmente ya está cargado desde el arranque (lifespan en OCDE.py); si no, se carga en un hilo
+        # para no bloquear el event loop.
+        await DataCache.ensure_initialized()
 
         # Usar datos del caché
         self.investigadores = [

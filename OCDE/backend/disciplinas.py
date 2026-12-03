@@ -116,3 +116,50 @@ def corregir_lista(valor) -> str:
         if d and d not in vistas:
             vistas.append(d)
     return SEPARADOR.join(vistas)
+
+
+# Área OCDE nivel 1 de cada disciplina nivel 2 (Clasificación de Campos de Ciencia y Tecnología,
+# Manual de Frascati). Los nombres de área son las claves de `data_items.disciplinas_dict`, que les da
+# color (el mismo del filtro de áreas en /investigadoras).
+_AREAS: dict[str, list[str]] = {
+    "Ciencias Naturales": [
+        "MATEMÁTICAS", "CIENCIAS DE LA INFORMACIÓN Y COMPUTACIÓN", "CIENCIAS FÍSICAS", "CIENCIAS QUÍMICAS",
+        "CIENCIAS DE LA TIERRA Y DEL MEDIO AMBIENTE", "CIENCIAS BIOLÓGICAS",
+    ],
+    "Ingeniería y Tecnología": [
+        "INGENIERÍA CIVIL", "INGENIERÍA ELÉCTRICA, INGENIERÍA ELECTRÓNICA, INFORMÁTICA", "INGENIERÍA MECÁNICA",
+        "INGENIERÍA QUÍMICA", "INGENIERÍA DE LOS MATERIALES", "INGENIERÍA MÉDICA", "INGENIERÍA AMBIENTAL",
+        "BIOTECNOLOGÍA AMBIENTAL", "BIOTECNOLOGÍA INDUSTRIAL", "NANOTECNOLOGÍA", "OTRAS INGENIERÍAS Y TECNOLOGÍAS",
+    ],
+    "Medicina y Ciencias de la Salud": [
+        "MEDICINA BÁSICA", "MEDICINA CLÍNICA", "CIENCIAS DE LA SALUD", "BIOTECNOLOGÍA MÉDICA",
+        "OTRAS CIENCIAS MÉDICAS",
+    ],
+    "Ciencias Agrícolas": [
+        "AGRICULTURA, SILVICULTURA Y PESCA", "CIENCIA ANIMAL Y LECHERÍA", "CIENCIAS VETERINARIAS",
+        "BIOTECNOLOGÍA AGRÍCOLA",
+    ],
+    "Ciencias Sociales": [
+        "PSICOLOGÍA", "ECONOMÍA Y NEGOCIOS", "CIENCIAS DE LA EDUCACIÓN", "SOCIOLOGÍA", "ANTROPOLOGÍA", "DERECHO",
+        "CIENCIAS POLÍTICAS", "GEOGRAFÍA ECONÓMICA Y SOCIAL", "COMUNICACIÓN Y MEDIOS", "OTRAS CIENCIAS SOCIALES",
+    ],
+    "Humanidades": [
+        "HISTORIA Y ARQUEOLOGÍA", "LENGUAJE Y LITERATURA", "FILOSOFÍA, ÉTICA Y RELIGIÓN",
+        "ARTE (ARTES, HISTORIA DEL ARTE, ARTES ESCÉNICAS, MÚSICA)",
+    ],
+}
+_AREA_POR_CLAVE = {_clave(d): area for area, ds in _AREAS.items() for d in ds}
+
+
+def area_ocde(disciplina: str) -> str:
+    """Área OCDE nivel 1 de una disciplina nivel 2 ('MEDICINA CLÍNICA' -> 'Medicina y Ciencias de la Salud').
+
+    Devuelve "" si la disciplina no está en la clasificación.
+    """
+    return _AREA_POR_CLAVE.get(_clave(corregir_disciplina(disciplina)), "")
+
+
+def tipo_oracion(nombre: str) -> str:
+    """'CIENCIAS DE LA EDUCACIÓN' -> 'Ciencias de la educación'. Para mostrar; los datos siguen en mayúsculas."""
+    texto = str(nombre).strip().lower()
+    return texto[:1].upper() + texto[1:]

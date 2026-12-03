@@ -242,6 +242,7 @@ def navbar_main() -> rx.Component:
                     navbar_link("Repositorio", "/obs_repositorio"),
                     navbar_link("Investigadoras", "/investigadoras"),
                     navbar_link("Contacto", "/obs_contacto"),
+                    navbar_link("Privacidad", "/privacidad"),
                     justify="center",
                     spacing="9",
                 ),
@@ -285,9 +286,16 @@ def navbar_main() -> rx.Component:
                         rx.menu.item(navbar_link("Repositorio", "/obs_repositorio")),
                         rx.menu.item(navbar_link("Investigadoras", "/investigadoras")),
                         rx.menu.item(navbar_link("Contacto", "/obs_contacto")),
+                        rx.menu.item(navbar_link("Privacidad", "/privacidad")),
                         spacing="5",
-                        color_scheme="indigo",
-                         class_name="bg-slate-400 rounded-md shadow-md"
+                        # Mismo diseño que el nav de desktop: fondo slate-300 y solo el texto cambia de color.
+                        # En pantallas táctiles `hover:` no aplica (Tailwind v4 lo limita a @media (hover: hover)),
+                        # así que el color se activa con el resaltado de Radix (data-highlighted) y al tocar (:active).
+                        class_name=(
+                            "bg-slate-300 rounded-md shadow-md p-2 "
+                            "[&_[role=menuitem]]:bg-transparent [&_[role=menuitem][data-highlighted]]:bg-transparent "
+                            "[&_[role=menuitem][data-highlighted]_*]:text-indigo-500 [&_[role=menuitem]:active_*]:text-indigo-500"
+                        ),
                     ),
                     justify="end",
                 ),
@@ -448,6 +456,7 @@ def footer_accesos_rapidos() -> rx.Component:
         footer_item("> Ley de Lobby",                 "https://leylobby.ufro.cl/"),
         footer_item("> Portal de Pagos",              "https://pagoweb.ufro.cl/"),
         footer_item("> Verificador de Certificados",  "https://certificados.ufro.cl/ValidaCertificado.php"),
+        footer_item("> Política de Privacidad",      "/privacidad"),
         align_items="start",
         spacing="0",
     )

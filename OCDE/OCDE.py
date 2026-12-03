@@ -1,3 +1,4 @@
+import logging
 import os
 from dotenv import load_dotenv
 load_dotenv()  # cargar .env antes de cualquier import que use variables de entorno
@@ -10,6 +11,10 @@ from .views.stats import stats_ui
 from .views.footer import footer
 from .views.searchbar import navbar_searchbar, navbar_searchbar_notsearch
 from .views.repositorio import repo_menu
+from .views.privacidad import contenido_privacidad
+from .views.perfil_card import tarjeta_perfil
+from .components.powerbi import powerbi_seccion
+from .components.loader import loader_datos, perfil_loader
 # from .views.admin import admin_page  # Temporalmente comentado por incompatibilidad de reflex-clerk
 from .views.home import (
     huincha,
@@ -55,39 +60,9 @@ def obs_indicadores():
         huincha(),
         banner_generator("/banner_indicadores.png"),
         navbar_main(),
-        rx.box(
-            rx.desktop_only(
-                rx.html(
-                    """
-                    <iframe
-                        title='indicadores_ines_genero_v2'
-                        src='https://app.powerbi.com/view?r=eyJrIjoiZjM2MGFmMzgtNzllMi00YjkyLWIxNjItMDIxNGZjMDZmZGExIiwidCI6ImZjZDlhYmQ4LWRmY2QtNGExYS1iNzE5LThhMTNhY2ZkNWVkOSIsImMiOjR9'
-                        frameborder='0'
-                        allowFullScreen='true'
-                        width='800'
-                        height='636'
-                        style='aspect-ratio: 16/9; width: 100%;'
-                    ></iframe>
-                    """
-                ),
-                class_name="p-10",
-            ),
-            rx.mobile_and_tablet(
-                rx.html(
-                    """
-                    <iframe
-                        title='indicadores_ines_genero_v2'
-                        src='https://app.powerbi.com/view?r=eyJrIjoiZjM2MGFmMzgtNzllMi00YjkyLWIxNjItMDIxNGZjMDZmZGExIiwidCI6ImZjZDlhYmQ4LWRmY2QtNGExYS1iNzE5LThhMTNhY2ZkNWVkOSIsImMiOjR9'
-                        frameborder='0'
-                        allowFullScreen='true'
-                        style='aspect-ratio: 16/9; width: 100%;'
-                    ></iframe>
-                    """
-                ),
-            ),
-            width="100%",
-            class_name="sm:p-2 px-3 justify-center items-center",
-            style={"overflowX": "hidden"},
+        powerbi_seccion(
+            "https://app.powerbi.com/view?r=eyJrIjoiZjM2MGFmMzgtNzllMi00YjkyLWIxNjItMDIxNGZjMDZmZGExIiwidCI6ImZjZDlhYmQ4LWRmY2QtNGExYS1iNzE5LThhMTNhY2ZkNWVkOSIsImMiOjR9",
+            "Indicadores de género ANID — UFRO",
         ),
         superbanner(),
         footer_inst(),
@@ -105,39 +80,9 @@ def obs_otros_indicadores():
         huincha(),
         banner_generator("/banner_indicadores.png"),
         navbar_main(),
-        rx.box(
-            rx.desktop_only(
-                rx.html(
-                    """
-                    <iframe
-                        title='indicadores_ines_genero_v2'
-                        src='https://app.powerbi.com/view?r=eyJrIjoiM2U1MzJmZTItYzEyZC00ZjBiLTkwMDItODVjOTIwOGNmOWZjIiwidCI6ImZjZDlhYmQ4LWRmY2QtNGExYS1iNzE5LThhMTNhY2ZkNWVkOSIsImMiOjR9'
-                        frameborder='0'
-                        allowFullScreen='true'
-                        width='800'
-                        height='636'
-                        style='aspect-ratio: 16/9; width: 100%;'
-                    ></iframe>
-                    """
-                ),
-                class_name="p-10",
-            ),
-            rx.mobile_and_tablet(
-                rx.html(
-                    """
-                    <iframe
-                        title='indicadores_ines_genero_v2'
-                        src='https://app.powerbi.com/view?r=eyJrIjoiM2U1MzJmZTItYzEyZC00ZjBiLTkwMDItODVjOTIwOGNmOWZjIiwidCI6ImZjZDlhYmQ4LWRmY2QtNGExYS1iNzE5LThhMTNhY2ZkNWVkOSIsImMiOjR9'
-                        frameborder='0'
-                        allowFullScreen='true'
-                        style='aspect-ratio: 16/9; width: 100%;'
-                    ></iframe>
-                    """
-                ),
-            ),
-            width="100%",
-            class_name="sm:p-2 px-3 justify-center items-center",
-            style={"overflowX": "hidden"},
+        powerbi_seccion(
+            "https://app.powerbi.com/view?r=eyJrIjoiM2U1MzJmZTItYzEyZC00ZjBiLTkwMDItODVjOTIwOGNmOWZjIiwidCI6ImZjZDlhYmQ4LWRmY2QtNGExYS1iNzE5LThhMTNhY2ZkNWVkOSIsImMiOjR9",
+            "Otros indicadores de género — UFRO",
         ),
         superbanner(),
         footer_inst(),
@@ -148,44 +93,14 @@ def obs_otros_indicadores():
 @rx.page(route="/huella_genero", **seo_page("/huella_genero", "Huella de Género",
     "Huella de Género UFRO: medición de la perspectiva de género en la actividad académica "
     "y científica de la Universidad de La Frontera."))
-def obs_otros_indicadores():
+def obs_huella_genero():
     return rx.vstack(
         huincha(),
         banner_generator("/banner_indicadores.png"),
         navbar_main(),
-        rx.box(
-            rx.desktop_only(
-                rx.html(
-                    """
-                    <iframe
-                        title='indicadores_ines_genero_v2'
-                        src='https://app.powerbi.com/view?r=eyJrIjoiZmJhMzk1ZTQtZTc5OS00NTJmLWEyNWMtY2RlMDFhZGY2YzM5IiwidCI6ImZjZDlhYmQ4LWRmY2QtNGExYS1iNzE5LThhMTNhY2ZkNWVkOSIsImMiOjR9'
-                        frameborder='0'
-                        allowFullScreen='true'
-                        width='800'
-                        height='636'
-                        style='aspect-ratio: 16/9; width: 100%;'
-                    ></iframe>
-                    """
-                ),
-                class_name="p-10",
-            ),
-            rx.mobile_and_tablet(
-                rx.html(
-                    """
-                    <iframe
-                        title='indicadores_ines_genero_v2'
-                        src='https://app.powerbi.com/view?r=eyJrIjoiZmJhMzk1ZTQtZTc5OS00NTJmLWEyNWMtY2RlMDFhZGY2YzM5IiwidCI6ImZjZDlhYmQ4LWRmY2QtNGExYS1iNzE5LThhMTNhY2ZkNWVkOSIsImMiOjR9'
-                        frameborder='0'
-                        allowFullScreen='true'
-                        style='aspect-ratio: 16/9; width: 100%;'
-                    ></iframe>
-                    """
-                ),
-            ),
-            width="100%",
-            class_name="sm:p-2 px-3 justify-center items-center",
-            style={"overflowX": "hidden"},
+        powerbi_seccion(
+            "https://app.powerbi.com/view?r=eyJrIjoiZmJhMzk1ZTQtZTc5OS00NTJmLWEyNWMtY2RlMDFhZGY2YzM5IiwidCI6ImZjZDlhYmQ4LWRmY2QtNGExYS1iNzE5LThhMTNhY2ZkNWVkOSIsImMiOjR9",
+            "Huella de Género — UFRO",
         ),
         superbanner(),
         footer_inst(),
@@ -271,6 +186,34 @@ def obs_contacto():
     )
 
 
+# Política de privacidad (Ley 19.628 modificada por Ley 21.719)
+@rx.page(route="/privacidad", **seo_page("/privacidad", "Política de privacidad",
+    "Cómo el Observatorio de Género y Ciencia UFRO trata los datos personales de investigadoras y visitantes, y cómo ejercer tus derechos (Ley 21.719)."))
+def obs_privacidad():
+    return rx.vstack(
+        huincha(),
+        navbar_main(),
+        rx.vstack(
+            rx.spacer(),
+            contenido_privacidad(),
+            class_name="w-full bg-white sm:w-3/4 p-5",
+            spacing="2",
+        ),
+        superbanner(),
+        footer_inst(),
+        spacing="0",
+        align="center",
+        # Mismo fondo que /investigadoras
+        background_image="url('/bg_aca_.jpg')",
+        background_size="cover",
+        background_repeat="no-repeat",
+        background_position="center",
+        background_attachment="fixed",
+        background_color="#f0f0f0",
+        class_name="w-full h-auto",
+    )
+
+
 # Página de investigadores
 @rx.page(route="/investigadoras", on_load=State.load_academicas, **seo_page("/investigadoras", "Investigadoras",
     "Directorio de investigadoras de la Universidad de La Frontera: busca por nombre, área OCDE, "
@@ -295,22 +238,27 @@ def academicas():
                 class_name="md:px-40 px-5 pt-2"
             ),
         ),
-        # Mensaje de feedback de búsqueda
+        # Mensaje de feedback de búsqueda. Mientras corre load_academicas (is_hydrated en False) la lista
+        # está vacía y el mensaje diría "No hay datos disponibles": se muestra el loader en su lugar.
         rx.box(
-            rx.text(
-                State.search_message,
-                size="3",
-                class_name="text-gray-600 text-center p-4"
+            rx.cond(
+                State.is_hydrated | ~State.search_results_empty,
+                rx.text(
+                    State.search_message,
+                    size="3",
+                    class_name="text-gray-600 text-center p-4"
+                ),
+                rx.flex(loader_datos(), justify="center", class_name="w-full py-10"),
             ),
             width="100%",
             class_name="md:px-40 px-5"
         ),
         rx.flex(
             rx.cond(
-                ~State.search_results_empty,
+                ~State.search_results_empty | ~State.is_hydrated,
                 rx.flex(
                     rx.foreach(State.filtered_investigators, investigador_card),
-                    class_name="flex flex-wrap justify-center gap-5 w-full",
+                    class_name="flex flex-wrap justify-center gap-6 w-full py-4",
                 ),
                 rx.box(
                     rx.text(
@@ -340,18 +288,16 @@ def academicas():
 def investigador_card(
     inv, on_load=[State.load_academicas, State.load_entries_pub, State.load_entries]
 ):
-    return rx.card(
-        rx.vstack(
+    # Estilo y animación de entrada al hacer scroll: assets/investigadoras_cards.css
+    return rx.box(
+        rx.box(
             rx.hstack(
-                rx.flex(
-                    rx.image(src="/icono_inv.png", alt="Icono investigadora"),
-                    radius="full",
-                ),
+                rx.image(src="/icono_inv.png", alt="Icono investigadora", class_name="flex-none"),
                 rx.vstack(
                     rx.heading(
                         inv["nombre"] + " " + inv["apellido1"] + " " + inv["apellido2"],
                         size="4",
-                        class_name="text-indigo-900",
+                        class_name="text-indigo-900 investigadora-nombre",
                     ),
                     rx.text(
                         inv["grado_mayor"],
@@ -362,46 +308,38 @@ def investigador_card(
                     spacing="1",
                     width="100%",
                 ),
-                height="100%",
                 spacing="4",
                 align="center",
                 width="100%",
             ),
-            rx.hstack(
-                rx.link(
-                    rx.image(
-                        src="/orcid_icon.png", alt="ORCID", width="24px", height="24px"
+            rx.el.footer(
+                rx.cond(
+                    inv["orcid"],
+                    rx.link(
+                        rx.image(src="/orcid_icon.png", alt="ORCID", width="24px", height="24px"),
+                        href=inv["orcid"].to(str),
+                        is_external=True,
                     ),
-                    href=rx.cond(
-                        inv["orcid"],
-                        inv["orcid"],
-                        "#",
-                    ),
-                    is_external=True,
+                    rx.box(),
                 ),
                 rx.link(
-                    rx.button(
+                    rx.el.span(
                         rx.icon("circle-arrow-right", size=16),
                         "Ver más",
-                        size="2",
-                        variant="solid",
-                        color_scheme="purple",
+                        class_name="investigadora-boton",
                     ),
                     href=rx.cond(
                         inv["id"],
                         f"/investigadora/{inv['id']}",
                         "#",
                     ),
+                    underline="none",
                 ),
-                justify="center",
-                width="100%",
-                spacing="3",
+                class_name="investigadora-footer",
             ),
-            spacing="3",
+            class_name="investigadora-card",
         ),
-        size="3",
-        width="21rem",
-        class_name="p-5 shadow-lg flex-none",
+        class_name="investigadora-card-wrapper flex-none",
     )
 
 
@@ -417,26 +355,6 @@ def _tabs_trigger(text: str, icon: str, value: str):
         value=value,
     )
 
-def adaptive_badge(item: rx.Var[str]) -> rx.Component:
-    """Badge para disciplinas OCDE con truncamiento y tooltip al hover."""
-    return rx.el.div(
-        rx.el.span(item.strip(), class_name="truncate block leading-tight"),
-        rx.el.div(
-            item.strip(),
-            class_name="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-max max-w-xs px-3 py-1.5 text-xs bg-gray-950 text-white rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none z-50 whitespace-nowrap",
-        ),
-        class_name=(
-            "group relative inline-flex items-center "
-            "bg-gradient-to-r from-violet-600 to-indigo-500 "
-            "text-white text-xs font-semibold tracking-wide "
-            "px-3 py-1.5 rounded-full "
-            "border border-white/20 shadow-md "
-            "hover:from-violet-500 hover:to-indigo-400 hover:shadow-lg "
-            "transition-all duration-150 cursor-default "
-            "max-w-[190px] m-1"
-        ),
-    )
-
 # Página perfil del investigador
 @rx.page(
     route="/investigadora/[id]",
@@ -450,259 +368,13 @@ def adaptive_badge(item: rx.Var[str]) -> rx.Component:
 def investigator_page():
     """Muestra el detalle del investigador según el índice en la URL."""
     return rx.vstack(
+        perfil_loader(),
         huincha(),
         navbar_searchbar_notsearch(),
         rx.spacer(),
-        rx.flex(
-            rx.grid(
-                rx.desktop_only(
-                    rx.hstack(
-                        rx.avatar(
-                            size="9",
-                            fallback=State.get_initials,
-                            variant="solid",
-                            radius="full",
-                            color_scheme="iris",
-                            class_name="text-white flex-none",
-                        ),
-                        rx.box(
-                            rx.text(
-                                State.current_investigator_fullname,
-                                class_name="text-3xl font-bold text-white p-2",
-                            ),
-                            rx.text(
-                                f"{State.current_investigator.grado_mayor}",
-                                class_name="text-white text-lg font-extralight p-2 break-words whitespace-normal",
-                            ),
-                            rx.hstack(
-                                rx.hover_card.root(
-                                    rx.hover_card.trigger(
-                                        rx.link(
-                                            rx.image(src="/orcid_icon.png"),
-                                            href=rx.cond(
-                                                State.current_investigator.orcid,
-                                                State.current_investigator.orcid,
-                                                "#",
-                                            ),
-                                            is_disabled=~State.current_investigator.orcid,
-                                        ),
-                                    ),
-                                    rx.hover_card.content(
-                                        rx.text(
-                                            "ORCID: un identificador único y permanente que distingue a los investigadores y conecta sus publicaciones y proyectos."
-                                            "Para más información, visita el sitio web de ORCID ",
-                                            rx.link(
-                                                "Click Aquí", href="https://orcid.org/"
-                                            ),
-                                            class_name="text-sm text-gray-700 p-2",
-                                        ),
-                                        class_name="bg-white p-2 rounded-lg shadow-lg max-w-xs",
-                                    ),
-                                ),
-                                rx.link(
-                                    rx.button(
-                                        rx.icon("message-circle-more", size=16),
-                                        State.current_investigator.email,
-                                        size="2",
-                                        width="100%",
-                                        cursor="pointer",
-                                        class_name=(
-                                            "text-white rounded-full p-2.5 "
-                                            "bg-gradient-to-r from-cyan-500 "
-                                            "to-blue-500 hover:bg-gradient-to-bl "
-                                            "font-medium rounded-lg text-sm text-center"
-                                        ),
-                                    ),
-                                    href=f"mailto:{State.current_investigator.email}",
-                                ),
-                                align="center",
-                                wrap="wrap",
-                                spacing="3",
-                            ),
-                            rx.text(
-                                "Disciplinas OCDE nivel 2",
-                                class_name="text-white/70 text-xs uppercase tracking-widest px-2 pt-3 pb-1",
-                            ),
-                            rx.cond(
-                                State.current_investigator.ocde_2,
-                                rx.flex(
-                                    rx.foreach(
-                                        State.current_investigator.ocde_2.split(";"),
-                                        adaptive_badge,
-                                    ),
-                                    wrap="wrap",
-                                    class_name="p-1",
-                                ),
-                                rx.text(
-                                    "No hay datos disponibles",
-                                    class_name="text-white/50 text-sm p-2",
-                                ),
-                            ),
-                            class_name="flex-1 min-w-0 p-2",
-                        ),
-                        rx.vstack(
-                            rx.hstack(
-                                rx.image(src="/total_pro.png"),
-                                rx.spacer(),
-                                rx.text("Proyectos: ", class_name="text-white text-xl"),
-                                rx.text(
-                                    f"{State.total_items}",
-                                    class_name="text-white text-2xl font-semibold",
-                                ),
-                                class_name="items-center justify-center gap-2",
-                            ),
-                            rx.divider(size="4", class_name="w-3/4 bg-white"),
-                            rx.hstack(
-                                rx.image(src="/total_pub.png"),
-                                rx.spacer(),
-                                rx.text(
-                                    "Publicaciones: ", class_name="text-white text-xl"
-                                ),
-                                rx.text(
-                                    f"{State.total_items_pub}",
-                                    class_name="text-white text-2xl font-semibold",
-                                ),
-                                class_name="items-center justify-center gap-2",
-                            ),
-                            spacing="5",
-                            class_name="flex-none min-w-[220px] justify-center",
-                        ),
-                        width="100%",
-                        align="center",
-                        class_name="w-full p-8 gap-6 rounded-[10px]",
-                        background_image="url('/bg_perfil.png')",
-                        background_size="auto 100%",
-                        background_repeat="no-repeat",
-                        background_position="right center",
-                    ),
-                    class_name="w-full",
-                ),
-                rx.mobile_only(
-                    rx.vstack(
-                        rx.avatar(
-                            size="9",
-                            fallback=State.get_initials,
-                            radius="full",
-                            variant="solid",
-                            color_scheme="iris",
-                            class_name="text-white",
-                        ),
-                        rx.box(
-                            rx.text(
-                                State.current_investigator_fullname,
-                                class_name="text-2xl font-semibold text-white p-1",
-                            ),
-                            rx.text(
-                                f"{State.current_investigator.grado_mayor}",
-                                class_name="text-white p-1",
-                            ),
-                            width="100%",
-                        ),
-                        rx.hstack(
-                            rx.link(
-                                rx.image(src="/orcid_icon.png"),
-                                href=rx.cond(
-                                    State.current_investigator.orcid,
-                                    State.current_investigator.orcid,
-                                    "#",
-                                ),
-                                is_disabled=rx.cond(
-                                    State.current_investigator.orcid,
-                                    False,
-                                    True,
-                                ),
-                            ),
-                            rx.link(
-                                rx.button(
-                                    rx.icon("message-circle-more", size=16),
-                                    "Ver más",
-                                    size="2",
-                                    cursor="pointer",
-                                    class_name=(
-                                        "text-white rounded-full p-2.5 "
-                                        "bg-gradient-to-r from-cyan-500 "
-                                        "to-blue-500 hover:bg-gradient-to-bl "
-                                        "font-medium text-sm"
-                                    ),
-                                ),
-                                href=f"mailto:{State.current_investigator.email}",
-                            ),
-                            align="center",
-                            wrap="wrap",
-                            spacing="3",
-                        ),
-                        rx.text(
-                            "Disciplinas OCDE nivel 2",
-                            class_name="text-white/70 text-xs uppercase tracking-widest px-1 pt-2",
-                        ),
-                        rx.cond(
-                            State.current_investigator.ocde_2,
-                            rx.flex(
-                                rx.foreach(
-                                    State.current_investigator.ocde_2.split(";"),
-                                    adaptive_badge,
-                                ),
-                                wrap="wrap",
-                                class_name="w-full",
-                            ),
-                            rx.text(
-                                "No hay datos disponibles",
-                                class_name="text-white/50 text-sm",
-                            ),
-                        ),
-                        rx.vstack(
-                            rx.hstack(
-                                rx.image(
-                                    src="/total_pro.png", class_name="w-8 h-8"
-                                ),
-                                rx.spacer(),
-                                rx.text(
-                                    "Proyectos: ", class_name="text-white text-base"
-                                ),
-                                rx.text(
-                                    f"{State.filtered_count}",
-                                    class_name="text-white text-lg font-semibold",
-                                ),
-                                class_name="items-center gap-2 w-full",
-                            ),
-                            rx.divider(size="4", class_name="w-full bg-white/30"),
-                            rx.hstack(
-                                rx.image(
-                                    src="/total_pub.png", class_name="w-8 h-8"
-                                ),
-                                rx.spacer(),
-                                rx.text(
-                                    "Publicaciones: ", class_name="text-white text-base"
-                                ),
-                                rx.text(
-                                    f"{State.filtered_count_pub}",
-                                    class_name="text-white text-lg font-semibold",
-                                ),
-                                class_name="items-center gap-2 w-full",
-                            ),
-                            spacing="2",
-                            class_name="w-full rounded-lg mt-2 p-4 bg-gray-800/90",
-                        ),
-                        width="100%",
-                        spacing="3",
-                        class_name="w-full text-left",
-                        background_image="url('/bg_perfil_mobile.png')",
-                        border_radius="10px",
-                        background_size="cover",
-                        background_repeat="no-repeat",
-                        background_position="top right",
-                        overflow="hidden",
-                        padding="1.5rem",
-                    ),
-                    class_name="w-full",
-                ),
-                height="100%",
-                width="100%",
-                gap="4",
-            ),
-            width="100%",
-            class_name="p-5 text-left max-w-[1400px] mx-auto",
-            spacing="2",
+        rx.box(
+            tarjeta_perfil(),
+            class_name="w-full p-5 max-w-[1400px] mx-auto",
         ),
         rx.flex(
             rx.tabs.root(
@@ -730,7 +402,7 @@ def investigator_page():
                 default_value="projects",
                 width="100%",
             ),
-            class_name="w-full p-2 sm:p-10",
+            class_name="w-full max-w-[1400px] mx-auto px-5 pt-5 pb-10",
             spacing="0",
         ),
         rx.flex(
@@ -764,6 +436,9 @@ base_stylesheets = [
     "grid.css",
     "/loader.css",
     "/loader_repositorio.css",
+    "/investigadoras_cards.css",
+    "/loader_perfil.css",
+    "/perfil_card.css",
 ]
 
 # Estilos globales para todos los componentes
@@ -803,6 +478,7 @@ app = rx.App(
         rx.script(
             src="https://d1bxh8uas1mnw7.cloudfront.net/assets/embed.js",
         ),
+        rx.el.link(rel="preconnect", href="https://app.powerbi.com"),
         rx.el.link(rel="preconnect", href="https://fonts.googleapis.com"),
         rx.el.link(rel="preconnect", href="https://fonts.gstatic.com", cross_origin=""),
         rx.el.link(
@@ -811,3 +487,15 @@ app = rx.App(
         ),
     ],
 )
+
+# Carga los Excel al arrancar (en un hilo), así la primera visita no espera ni bloquea el backend.
+async def _precargar_datos():
+    from .backend.data_cache import DataCache
+
+    try:
+        await DataCache.ensure_initialized()
+    except Exception:
+        logging.getLogger(__name__).exception("No se pudo precargar DataCache al arrancar")
+
+
+app.register_lifespan_task(_precargar_datos)

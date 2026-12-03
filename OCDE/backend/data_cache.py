@@ -9,8 +9,10 @@ UBICACIÓN: OCDE/backend/data_cache.py
 import pandas as pd
 import numpy as np
 from typing import Dict, List, Optional, Set
+import asyncio
 import logging
 import os
+import threading
 
 from .disciplinas import corregir_lista, separar
 
@@ -34,6 +36,8 @@ class DataCache:
     """
     _instance: Optional['DataCache'] = None
     _initialized: bool = False
+    # Evita que dos hilos lean los Excel a la vez (arranque + primera visita simultáneos)
+    _init_lock = threading.Lock()
     _data_directory: str = "./"
     
     # DataFrames cargados
@@ -81,7 +85,23 @@ class DataCache:
         if cls._initialized:
             logger.info("DataCache ya inicializado, reutilizando datos")
             return
-        
+        with cls._init_lock:
+            if not cls._initialized:  # otro hilo pudo terminar mientras se esperaba el lock
+                cls._initialize(data_directory)
+
+    @classmethod
+    async def ensure_initialized(cls) -> None:
+        """Carga los datos en un hilo aparte si aún no están listos.
+
+        Leer los Excel tarda varios segundos: hacerlo dentro del event loop (en un handler de Reflex o en
+        una ruta async) congela el backend para todos los usuarios.
+        """
+        if not cls._initialized:
+            await asyncio.to_thread(cls.initialize)
+
+    @classmethod
+    def _initialize(cls, data_directory: str):
+        """Lectura real de los Excel. Llamar solo vía initialize() (con el lock tomado)."""
         logger.info(f"⏳ DataCache: Cargando datos desde {data_directory}...")
         
         try:

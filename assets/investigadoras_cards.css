@@ -1,0 +1,94 @@
+/* Tarjetas del grid de /investigadoras.
+   Animación y estilo adaptados de Uiverse.io by pablofernz - https://uiverse.io/pablofernz/great-fox-72
+   MIT License, Copyright (c) pablofernz (Pablo Fernandez) */
+
+@keyframes investigadora-slide-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Entrada ligada al scroll (CSS Scroll-Driven Animations): cada tarjeta aparece al entrar en pantalla.
+   Sin JavaScript: el navegador la calcula, así que no pesa aunque haya cientos de tarjetas. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .investigadora-card-wrapper {
+      animation: investigadora-slide-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 25%;
+    }
+  }
+}
+
+.investigadora-card {
+  width: 20rem;
+  min-height: 190px;
+  padding: 20px;
+  border-radius: 20px;
+  background-color: rgb(255, 255, 255);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  outline: 2px solid rgb(48, 48, 48);
+  user-select: none;
+  box-shadow: rgba(50, 50, 93, 0.25) 0px 50px 100px -20px,
+              rgba(0, 0, 0, 0.3) 0px 30px 60px -30px,
+              rgba(10, 37, 64, 0.35) 0px -2px 6px 0px inset;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.investigadora-card:hover {
+  transform: translateY(-8px);
+  box-shadow: rgba(50, 50, 93, 0.35) 0px 60px 120px -20px,
+              rgba(0, 0, 0, 0.4) 0px 40px 80px -30px;
+}
+
+.investigadora-card:active {
+  transform: translateY(-6px) scale(0.98);
+}
+
+/* Nombre en máximo 3 líneas: alturas parejas sin cortar los nombres largos */
+.investigadora-nombre {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.investigadora-footer {
+  margin-top: auto;
+  padding-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.investigadora-boton {
+  padding: 0 20px;
+  height: 32px;
+  border-radius: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #312e81; /* indigo-900 */
+  color: rgb(255, 255, 255);
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  transition: transform 0.4s ease, box-shadow 0.4s ease;
+}
+
+.investigadora-boton:hover {
+  box-shadow: rgba(49, 46, 129, 0.6) 0px 0px 15px;
+  transform: scale(1.05);
+}
+
+.investigadora-boton:active {
+  transform: scale(0.95);
+}

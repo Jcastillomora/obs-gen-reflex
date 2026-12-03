@@ -312,11 +312,13 @@ async def _perfil_endpoint(request: Request) -> Response:
         investigador_id = int(request.path_params["id"])
     except (ValueError, KeyError):
         return HTMLResponse(_shell(), status_code=404)
+    await DataCache.ensure_initialized()
     status, body = render_perfil(investigador_id)
     return HTMLResponse(body, status_code=status, headers={"Cache-Control": "public, max-age=3600"})
 
 
 async def _sitemap_endpoint(request: Request) -> Response:
+    await DataCache.ensure_initialized()
     return Response(sitemap_perfiles(), media_type="application/xml",
                     headers={"Cache-Control": "public, max-age=3600"})
 

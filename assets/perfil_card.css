@@ -1,0 +1,151 @@
+/* Card de presentación del perfil (/investigadora/[id]). Componente: OCDE/views/perfil_card.py.
+   Degradado oscuro sobre el dibujo del fondo para que el texto se lea bien encima de las figuras. */
+.perfil-card {
+  background-color: #1b1b1b;
+  background-image:
+    linear-gradient(180deg, rgba(27, 27, 27, 0.55) 0%, rgba(27, 27, 27, 0.92) 45%, #1b1b1b 100%),
+    url('/bg_perfil_mobile.png');
+  background-size: cover;
+  background-position: top right;
+  background-repeat: no-repeat;
+}
+
+@media (min-width: 768px) {
+  .perfil-card {
+    background-image:
+      linear-gradient(90deg, #1b1b1b 0%, rgba(27, 27, 27, 0.95) 45%, rgba(27, 27, 27, 0.6) 70%, rgba(27, 27, 27, 0.35) 100%),
+      url('/bg_perfil.png');
+    background-size: auto, auto 100%;
+    background-position: center, right center;
+  }
+}
+
+/* Ícono "file-text" de Publicaciones. Adaptado de AnimateIcons / Lucide (https://animateicons.in),
+   Author: Avijit Dey (@avijit07x), License: MIT, https://github.com/Avijit07x/animateicons
+   Al pasar el mouse por el indicador, las tres líneas se "escriben" de izquierda a derecha, escalonadas
+   (equivale a pathLength 0→1 + opacity 0→1, 0.9 s, ease [0.16, 1, 0.3, 1], delay 0.12 s por línea). */
+@keyframes icono-file-text-escribir {
+  from { stroke-dashoffset: 1; opacity: 0; }
+  to   { stroke-dashoffset: 0; opacity: 1; }
+}
+
+.icono-file-text-linea {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .perfil-indicador:hover .icono-file-text-linea {
+    animation: icono-file-text-escribir 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .perfil-indicador:hover .icono-file-text-linea:nth-of-type(4) { animation-delay: 0.12s; }
+  .perfil-indicador:hover .icono-file-text-linea:nth-of-type(5) { animation-delay: 0.24s; }
+}
+
+/* Ícono "chart-gantt" de Proyectos. Adaptado de AnimateIcons / Lucide (https://animateicons.in),
+   Author: Avijit Dey (@avijit07x), License: MIT, https://github.com/Avijit07x/animateicons
+   Al pasar el mouse: el eje se dibuja (0.4 s, ease-out) y luego las tres barras, escalonadas
+   (delay 0.3 s + 0.13 s por barra, 0.5 s, ease [0.16, 1, 0.3, 1], con fade-in). */
+@keyframes icono-gantt-eje {
+  from { stroke-dashoffset: 1; }
+  to   { stroke-dashoffset: 0; }
+}
+
+.icono-gantt-eje,
+.icono-gantt-barra {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .perfil-indicador:hover .icono-gantt-eje {
+    animation: icono-gantt-eje 0.4s ease-out both;
+  }
+  .perfil-indicador:hover .icono-gantt-barra {
+    /* Reutiliza el trazo + fade-in del ícono de Publicaciones. */
+    animation: icono-file-text-escribir 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both;
+  }
+  .perfil-indicador:hover .icono-gantt-barra:nth-of-type(3) { animation-delay: 0.43s; }
+  .perfil-indicador:hover .icono-gantt-barra:nth-of-type(4) { animation-delay: 0.56s; }
+}
+
+/* Ícono "book-open-text" de Libros. Adaptado de AnimateIcons / Lucide (https://animateicons.in),
+   Author: Avijit Dey (@avijit07x), License: MIT, https://github.com/Avijit07x/animateicons
+   Al pasar el mouse: el libro se balancea (1.1 s), lomo y contorno completan su trazo (0.9 s, delay
+   0.12 s por trazo) y las cuatro líneas de texto saltan (0.9 s, delay 0.2 s + 0.1 s por línea). */
+@keyframes icono-libro-balanceo {
+  0%    { transform: scale(1) rotate(0deg); }
+  33%   { transform: scale(1.04) rotate(-2deg); }
+  66%   { transform: scale(0.98) rotate(2deg); }
+  100%  { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes icono-libro-trazo {
+  0%   { stroke-dashoffset: 0.1; opacity: 0.7; }
+  50%  { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+
+@keyframes icono-libro-linea {
+  0%   { opacity: 0.6; transform: translateY(1.5px) scaleX(0.9); }
+  50%  { opacity: 1; transform: translateY(-1px) scaleX(1.05); }
+  100% { opacity: 1; transform: translateY(0) scaleX(1); }
+}
+
+.icono-libro-trazo {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.icono-libro-linea {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .perfil-indicador:hover .icono-libro {
+    animation: icono-libro-balanceo 1.1s ease-in-out both;
+  }
+  .perfil-indicador:hover .icono-libro-trazo {
+    animation: icono-libro-trazo 0.9s ease-in-out both;
+  }
+  .perfil-indicador:hover .icono-libro-trazo-1 { animation-delay: 0.12s; }
+  .perfil-indicador:hover .icono-libro-linea {
+    animation: icono-libro-linea 0.9s ease-in-out 0.2s both;
+  }
+  .perfil-indicador:hover .icono-libro-linea-1 { animation-delay: 0.3s; }
+  .perfil-indicador:hover .icono-libro-linea-2 { animation-delay: 0.4s; }
+  .perfil-indicador:hover .icono-libro-linea-3 { animation-delay: 0.5s; }
+}
+
+/* Pills de disciplinas OCDE nivel 2. --area = color de su área OCDE nivel 1 (perfil_card.py, _COLOR_AREA). */
+.disciplina-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  padding: 0.3rem 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--area) 55%, transparent);
+  background-color: color-mix(in srgb, var(--area) 12%, transparent);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.disciplina-pill:hover {
+  background-color: color-mix(in srgb, var(--area) 22%, transparent);
+  border-color: var(--area);
+}
+
+.disciplina-punto {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--area);
+}
