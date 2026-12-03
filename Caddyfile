@@ -16,6 +16,7 @@ handle @seo_routes {
 
 root * /srv
 route {
-        try_files {path} {path}.html {path}/ /404.html
+        # {path}/index.html: sin esto, "/" cae en /404.html (cascarón vacío, sin metadatos SEO)
+        try_files {path} {path}.html {path}/index.html /404.html
         file_server
 }
