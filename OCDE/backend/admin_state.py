@@ -43,9 +43,8 @@ def _init_clerk_backend() -> None:
     try:
         client = get_client(sk)
         keys = client.get_jwks().dict()["keys"]
-        ClerkState._secret_key = sk
-        ClerkState._clerk_api_client = client
-        ClerkState._jwt_public_keys = keys
+        # Reflex 0.11 prohíbe asignar en la clase los atributos con "_" (son
+        # backend vars de ClerkState); solo se reemplazan los descriptores rotos.
         ClerkState.jwt_public_keys = keys
         ClerkState.clerk_api_client = client
         logger.info(f"[Clerk] Inicializado correctamente ({len(keys)} clave(s) JWT)")

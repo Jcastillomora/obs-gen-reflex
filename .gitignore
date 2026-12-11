@@ -31,3 +31,6 @@ skills-lock.json
 
 # Dependencias de Node (las instala el build de Reflex)
 node_modules/
+
+# Entorno virtual
+.venv/

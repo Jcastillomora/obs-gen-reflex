@@ -429,7 +429,8 @@ def admin_page() -> rx.Component:
             ),
         ),
         publishable_key=os.environ.get("CLERK_PUBLISHABLE_KEY", ""),
-        secret_key=os.environ.get("CLERK_SECRET_KEY", ""),
+        # Sin secret_key: reflex-clerk lo asignaría a ClerkState._secret_key (error en
+        # Reflex 0.11). El backend usa el cliente creado en admin_state._init_clerk_backend.
         sign_in_force_redirect_url="/admin",
         sign_up_force_redirect_url="/admin",
     )

@@ -15,7 +15,7 @@ from .views.privacidad import contenido_privacidad
 from .views.perfil_card import tarjeta_perfil
 from .components.powerbi import powerbi_seccion
 from .components.loader import loader_datos, perfil_loader
-# from .views.admin import admin_page  # Temporalmente comentado por incompatibilidad de reflex-clerk
+from .views.admin import admin_page
 from .views.home import (
     huincha,
     contenido_home,
@@ -424,10 +424,9 @@ def investigator_page():
 
 
 # Panel administrativo (protegido por Clerk)
-# Temporalmente comentado por incompatibilidad de reflex-clerk con Reflex 0.11
-# @rx.page(route="/admin", title="Admin", on_load=AdminState.load_documents)
-# def obs_admin():
-#     return admin_page()
+@rx.page(route="/admin", title="Admin", on_load=AdminState.load_documents)
+def obs_admin():
+    return admin_page()
 
 
 # Estilos personalizados
