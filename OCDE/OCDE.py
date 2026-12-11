@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 from dotenv import load_dotenv
@@ -25,6 +26,7 @@ from .views.home import (
     banner_generator,
 )
 from .views.carousel import carousel
+from .views.noticias import seccion_concursos, seccion_noticias
 from .views.filtros import areas_selector
 from .components.chatbot import chatbot_assistant
 from .seo import OG_IMAGE, seo_page
@@ -34,7 +36,7 @@ from reflex.components.core.breakpoints import Breakpoints
 
 
 # Página de inicio
-@rx.page(route="/", **seo_page("/", "Inicio",
+@rx.page(route="/", on_load=[State.load_slider, State.load_noticias, State.load_concursos], **seo_page("/", "Inicio",
     "Observatorio de Género y Ciencia Universidad de La Frontera: datos, indicadores y "
     "visibilización de las investigadoras, sus proyectos y publicaciones científicas."))
 def obs_inicio():
@@ -42,7 +44,10 @@ def obs_inicio():
         huincha(),
         banner_generator("/banner_home.jpg"),
         navbar_main(),
+        carousel(),
         contenido_home(),
+        seccion_noticias(),
+        seccion_concursos(),
         superbanner(),
         footer_inst(),
         spacing="0",
@@ -438,6 +443,8 @@ base_stylesheets = [
     "/investigadoras_cards.css",
     "/loader_perfil.css",
     "/perfil_card.css",
+    "/text_generate.css",
+    "/noticias.css",
 ]
 
 # Estilos globales para todos los componentes
@@ -491,10 +498,20 @@ app = rx.App(
 async def _precargar_datos():
     from .backend.data_cache import DataCache
 
+    from .backend.concursos_genero import get_concursos
+    from .backend.noticias_genero import get_noticias
+    from .backend.slider_genero import get_slides
+
+    # Portada: banners, noticias y concursos de generoenciencia.ufro.cl (si fallan, se reintenta en la visita)
+    portada = asyncio.gather(
+        asyncio.to_thread(get_slides), asyncio.to_thread(get_noticias), asyncio.to_thread(get_concursos),
+        return_exceptions=True,
+    )
     try:
         await DataCache.ensure_initialized()
     except Exception:
         logging.getLogger(__name__).exception("No se pudo precargar DataCache al arrancar")
+    await portada
 
 
 app.register_lifespan_task(_precargar_datos)

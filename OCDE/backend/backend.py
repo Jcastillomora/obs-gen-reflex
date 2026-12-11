@@ -10,6 +10,7 @@ import reflex as rx
 import asyncio
 import logging
 import re
+import time
 import unicodedata
 import json
 from pathlib import Path
@@ -28,6 +29,7 @@ logger = logging.getLogger(__name__)
 
 # Carousel
 CAROUSEL_SLEEP_SECONDS = 8
+NOTICIAS_POR_TANDA = 6
 
 # Patrones regex para detección de filtros numéricos en AI Search
 _PROYECTO_PATTERNS = [
@@ -67,24 +69,20 @@ _BROAD_SEARCH_STOPWORDS = {
 class State(rx.State):
     """The app state."""
 
-    image_urls: list[dict[str, str]] = [
-        {
-            "src": "https://generoenciencia.ufro.cl/wp-content/uploads/2025/09/banner-adj-redes-mujeres-ciencia.webp",
-            "link": "https://vrip.ufro.cl/investigacion-2/investigadoras-ufro-lideraran-proyectos-para-fortalecer-la-cooperacion-cientifica-y-abrir-nuevas-oportunidades-para-mujeres-en-ciencia",
-        },
-        {
-            "src": "https://generoenciencia.ufro.cl/wp-content/uploads/2025/09/banner-ecocrearte.webp",
-            "link": "https://generoenciencia.ufro.cl/2025/09/08/investigadoras-ufro-impulsan-iniciativa-para-promover-la-reinsercion-sociolaboral-de-mujeres-privadas-de-libertad-en-la-araucania",
-        },
-        {
-            "src": "https://generoenciencia.ufro.cl/wp-content/uploads/2025/08/banner-taller-branding.webp",
-            "link": "https://vrip.ufro.cl/investigacion-2/academicas-ufro-fortalecen-liderazgo-y-comunicacion-cientifica-en-jornada-organizada-por-ines-de-genero",
-        },
-        {
-            "src": "https://generoenciencia.ufro.cl/wp-content/uploads/2025/08/banner-encuentro-academicas.webp",
-            "link": "https://vrip.ufro.cl/investigacion-2/mujeres-lideres-en-ciencia-innovacion-y-emprendimiento-protagonizaran-el-encuentro-red-de-academicas-ufro/",
-        },
-    ]
+    # Banners del carrusel de la portada (slider_genero.py, desde generoenciencia.ufro.cl)
+    image_urls: list[dict[str, str]] = []
+    slider_cargado: bool = False
+    _slider_cambio: float = 0.0  # time.monotonic() del último cambio de banner
+
+    # Noticias de la portada (noticias_genero.py, desde generoenciencia.ufro.cl)
+    noticias: list[dict[str, str]] = []
+    noticias_visibles: int = NOTICIAS_POR_TANDA
+    noticias_cargadas: bool = False
+
+    # Concursos de la portada (concursos_genero.py, desde generoenciencia.ufro.cl/concursos)
+    concursos: list[dict[str, str]] = []
+    concursos_visibles: int = NOTICIAS_POR_TANDA
+    concursos_cargados: bool = False
     current_index: int = 0
 
     proyectos: list[Proyectos] = []
@@ -185,19 +183,81 @@ class State(rx.State):
     # =========================================================
     
     @rx.event
+    async def load_slider(self):
+        from .slider_genero import get_slides
+
+        self.image_urls = await asyncio.to_thread(get_slides)
+        if self.current_index >= len(self.image_urls):
+            self.current_index = 0
+        self._slider_cambio = time.monotonic()
+        self.slider_cargado = True
+
+    @rx.var
+    def noticias_mostradas(self) -> list[dict[str, str]]:
+        return self.noticias[: self.noticias_visibles]
+
+    @rx.var
+    def hay_mas_noticias(self) -> bool:
+        return self.noticias_visibles < len(self.noticias)
+
+    @rx.event
+    async def load_noticias(self):
+        from .noticias_genero import get_noticias
+
+        self.noticias = await asyncio.to_thread(get_noticias)
+        self.noticias_cargadas = True
+
+    @rx.event
+    def mostrar_mas_noticias(self):
+        self.noticias_visibles += NOTICIAS_POR_TANDA
+
+    @rx.var
+    def concursos_mostrados(self) -> list[dict[str, str]]:
+        return self.concursos[: self.concursos_visibles]
+
+    @rx.var
+    def hay_mas_concursos(self) -> bool:
+        return self.concursos_visibles < len(self.concursos)
+
+    @rx.event
+    async def load_concursos(self):
+        from .concursos_genero import get_concursos
+
+        self.concursos = await asyncio.to_thread(get_concursos)
+        self.concursos_cargados = True
+
+    @rx.event
+    def mostrar_mas_concursos(self):
+        self.concursos_visibles += NOTICIAS_POR_TANDA
+
+    def _mostrar_banner(self, index: int):
+        self.current_index = index % len(self.image_urls)
+        self._slider_cambio = time.monotonic()
+
+    @rx.event
     def next_image(self):
-        self.current_index = (self.current_index + 1) % len(self.image_urls)
+        if self.image_urls:
+            self._mostrar_banner(self.current_index + 1)
+
+    @rx.event
+    def autoplay_image(self, _fecha: str):
+        """
+        Temporizador rx.moment del navegador. Dispara también al montar y al
+        re-renderizar, así que solo avanza si pasó el intervalo completo desde el
+        último cambio (un clic en flecha o punto reinicia la cuenta).
+        """
+        if self.image_urls and time.monotonic() - self._slider_cambio >= CAROUSEL_SLEEP_SECONDS - 0.5:
+            self._mostrar_banner(self.current_index + 1)
 
     @rx.event
     def prev_image(self):
-        self.current_index = (self.current_index - 1 + len(self.image_urls)) % len(self.image_urls)
+        if self.image_urls:
+            self._mostrar_banner(self.current_index - 1)
 
-    @rx.event(background=True)
-    async def start_autoscroll(self):
-        while True:
-            await asyncio.sleep(CAROUSEL_SLEEP_SECONDS)
-            async with self:
-                self.current_index = (self.current_index + 1) % len(self.image_urls)
+    @rx.event
+    def go_to_image(self, index: int):
+        if 0 <= index < len(self.image_urls):
+            self._mostrar_banner(index)
 
     # =========================================================
     # ÁREAS

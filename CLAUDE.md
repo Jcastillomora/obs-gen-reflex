@@ -178,6 +178,21 @@ Filters are applied in sequence inside the `@rx.var` computed property:
 
 The AI search agent (`ai_search_agent.py`) uses the **Agno** framework with **Anthropic Claude**. It accesses `DataCache` directly (no duplicate file I/O) and returns ranked researcher results with natural-language explanations.
 
+### Portada: contenido de generoenciencia.ufro.cl
+
+El carrusel, las noticias y los concursos de `/` se leen en vivo desde https://generoenciencia.ufro.cl (sin API: se parsea el HTML):
+
+| Módulo | Fuente |
+|--------|--------|
+| `backend/slider_genero.py` | Slider de la portada, `div#metaslider-id-2725` |
+| `backend/noticias_genero.py` | `/category/noticias/` páginas 1 a `NOTICIAS_PAGINAS` (6) |
+| `backend/concursos_genero.py` | `/concursos/` (página de Elementor: cada concurso es el bloque que rodea su enlace "Ver más") |
+
+- Caché en memoria de 1 hora; si el sitio falla se mantiene lo último obtenido (reintento a los 5 min). Se precargan al arrancar (`_precargar_datos` en `OCDE.py`) y se piden en `on_load` de `/`.
+- WP Rocket deja la imagen real en `data-lazy-src` (en `src` hay un SVG vacío).
+- Si cambian el diseño del sitio, revisar los selectores; si no se reconoce nada, la sección se oculta.
+- Tarjetas de noticias y concursos: `views/noticias.py` (`morph_card`) + `assets/noticias.css`, adaptadas de un componente React a CSS puro.
+
 ## SEO
 
 - `OCDE/seo.py` — `seo_page(ruta, título, descripción)` entrega title, description, Open Graph, Twitter y canonical para cada `@rx.page`. La portada agrega JSON-LD (ResearchOrganization + WebSite). Imagen para redes sociales: `assets/og_image.jpg` (1200×630).

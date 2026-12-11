@@ -1,0 +1,196 @@
+/* Tarjetas de noticias y concursos de la portada (OCDE/views/noticias.py).
+   Adaptado de "Reading Morph Card" (React + spring en JS) a CSS: en reposo la imagen
+   cubre la tarjeta; con hover/foco se encoge a un marco redondeado y la tarjeta
+   se vuelve clara. Las dos caras se cruzan: la que se va sale rápido y la que llega
+   entra con retraso, así no se superponen textos a medio camino. */
+
+.noticia-card {
+  --noticia-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+  display: block;
+  height: 440px;
+  border-radius: 22px;
+  overflow: hidden;
+  isolation: isolate;
+  background: #fff;
+  color: inherit;
+  font-family: 'Open Sans', ui-sans-serif, system-ui, sans-serif;
+  text-decoration: none;
+  outline: none;
+  box-shadow: 0 28px 60px -24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  -webkit-tap-highlight-color: transparent;
+}
+.noticia-card:focus-visible {
+  box-shadow: 0 28px 60px -24px rgba(0, 0, 0, 0.45), 0 0 0 3px #6366f1;
+}
+
+/* ---- Imagen: a sangre en reposo, marco con la cara abierta ---- */
+.noticia-frame {
+  position: absolute;
+  inset: -1px;
+  border-radius: 23px;
+  overflow: hidden;
+  background: #1a1c1f;
+  z-index: 0;
+  transition: inset 0.6s var(--noticia-ease), border-radius 0.6s var(--noticia-ease);
+}
+.noticia-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform: scale(1.04);
+  transition: transform 0.8s var(--noticia-ease);
+}
+.noticia-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(10, 12, 14, 0.78) 0%, rgba(10, 12, 14, 0.25) 40%,
+    rgba(10, 12, 14, 0.1) 58%, rgba(8, 10, 12, 0.8) 100%);
+  transition: opacity 0.4s ease;
+}
+
+/* ---- Textos ---- */
+.noticia-titulo {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+.noticia-dato { display: flex; flex-direction: column; }
+.noticia-dato-valor { font-size: 15px; line-height: 1.2; white-space: nowrap; }
+.noticia-dato-label { font-size: 12px; line-height: 1.3; margin-top: 2px; }
+
+/* Cara en reposo (oscura) */
+.noticia-reposo {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 22px 24px;
+  color: #f6f4f0;
+  transition: opacity 0.3s ease 0.2s, transform 0.3s ease 0.2s;
+}
+.noticia-head { display: flex; align-items: flex-start; gap: 12px; }
+.noticia-reposo .noticia-titulo {
+  flex: 1;
+  min-width: 0;
+  font-size: 18px;
+  -webkit-line-clamp: 4;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35);
+}
+.noticia-reposo .noticia-dato-label { color: rgba(246, 244, 240, 0.65); }
+.noticia-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  color: #fbfaf8;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+}
+
+/* Cara abierta (clara): ocupa la mitad inferior, bajo el marco */
+.noticia-abierta {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 19px 16px;
+  color: #141416;
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.noticia-abierta .noticia-titulo { font-size: 16px; -webkit-line-clamp: 2; }
+.noticia-resumen {
+  margin: 8px 0 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #6b6b70;
+}
+/* Concursos: fechas en líneas ("Inicio: …", "Cierre: …") en vez de resumen */
+.noticia-resumen.noticia-fechas { white-space: pre-line; -webkit-line-clamp: 4; color: #3f3f46; }
+/* Estado "Abierto" destacado (en reposo sobre la imagen y en la cara clara) */
+.noticia-estado-abierto { font-weight: 600; color: #4ade80; }
+.noticia-abierta .noticia-estado-abierto { color: #15803d; }
+
+.noticia-pie {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.noticia-abierta .noticia-dato-label { color: #6a6a6f; }
+.noticia-boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: #151517;
+  background: linear-gradient(180deg, #f6f6f5 0%, #dedede 100%);
+  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(0, 0, 0, 0.06), 0 10px 22px -8px rgba(0, 0, 0, 0.35);
+  transition: background 0.2s;
+}
+.noticia-card:hover .noticia-boton { background: linear-gradient(180deg, #ffffff 0%, #e6e6e6 100%); }
+
+/* ---- Cara abierta: hover, foco con teclado ---- */
+.noticia-card:hover .noticia-frame,
+.noticia-card:focus-visible .noticia-frame { inset: 7px 7px 50% 7px; border-radius: 15px; }
+.noticia-card:hover .noticia-img,
+.noticia-card:focus-visible .noticia-img { transform: scale(1); }
+.noticia-card:hover .noticia-scrim,
+.noticia-card:focus-visible .noticia-scrim { opacity: 0; }
+.noticia-card:hover .noticia-reposo,
+.noticia-card:focus-visible .noticia-reposo {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.noticia-card:hover .noticia-abierta,
+.noticia-card:focus-visible .noticia-abierta {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.35s ease 0.25s, transform 0.35s var(--noticia-ease) 0.25s;
+}
+
+/* ---- Pantallas táctiles: sin hover, se muestra directamente la cara abierta ---- */
+@media (hover: none) {
+  .noticia-card .noticia-frame { inset: 7px 7px 50% 7px; border-radius: 15px; }
+  .noticia-card .noticia-img { transform: none; }
+  .noticia-card .noticia-scrim { opacity: 0; }
+  .noticia-card .noticia-reposo { opacity: 0; }
+  .noticia-card .noticia-abierta { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noticia-card *,
+  .noticia-card:hover *,
+  .noticia-card:focus-visible * { transition: none !important; }
+}

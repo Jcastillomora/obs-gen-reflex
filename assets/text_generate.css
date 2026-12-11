@@ -1,0 +1,33 @@
+/* Texto que aparece palabra por palabra (OCDE/components/text_generate.py).
+   Adaptado de TextGenerateEffect (motion/react): cada palabra pasa de opacidad 0 y blur(4px)
+   a visible y nítida; el retraso de cada una va en su style (animation-delay). */
+
+@keyframes texto-generado-aparecer {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+.texto-generado-palabra {
+  display: inline-block;
+  white-space: pre;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .texto-generado-palabra {
+    opacity: 0;
+    filter: blur(4px);
+  }
+
+  /* La clase la agrega el IntersectionObserver al entrar en pantalla */
+  .texto-generado-visible .texto-generado-palabra {
+    animation-name: texto-generado-aparecer;
+    animation-timing-function: ease-out;
+    animation-fill-mode: both;
+  }
+}

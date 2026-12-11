@@ -1,4 +1,5 @@
 import reflex as rx
+from ..components.text_generate import text_generate_effect
 
 
 def home_card(
@@ -61,7 +62,7 @@ def home_card(
                         rx.el.div(
                             rx.text(
                                 title,
-                                class_name=f"text-3xl font-bold bg-gradient-to-r from-{color}-400 via-{color}-500 to-{color}-400 bg-clip-text text-transparent",
+                                class_name=f"text-2xl xl:text-3xl font-bold bg-gradient-to-r from-{color}-400 via-{color}-500 to-{color}-400 bg-clip-text text-transparent",
                             ),
                             class_name="mb-4 transform group-hover:scale-105 transition-transform duration-300",
                         ),
@@ -93,9 +94,9 @@ def home_card(
                     class_name=f"absolute bottom-0 right-0 w-20 h-20 bg-gradient-to-tl from-{color}-500/10 to-transparent rounded-tl-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-500"
                 ),
             ),
-            class_name=f"text-white rounded-3xl border border-{color}-500/20 bg-gradient-to-tr from-[#0F0F0F] to-[#0B0B0B] shadow-2xl duration-700 z-10 relative backdrop-blur-xl hover:border-{color}-500/40 overflow-hidden hover:shadow-{color}-500/10 hover:shadow-3xl w-[350px]",
+            class_name=f"text-white rounded-3xl border border-{color}-500/20 bg-gradient-to-tr from-[#0F0F0F] to-[#0B0B0B] shadow-2xl duration-700 z-10 relative backdrop-blur-xl hover:border-{color}-500/40 overflow-hidden hover:shadow-{color}-500/10 hover:shadow-3xl w-full h-full",
         ),
-        class_name="group cursor-pointer transform transition-all duration-500 hover:scale-105 hover:-rotate-1",
+        class_name="group cursor-pointer transform transition-all duration-500 hover:scale-105 hover:-rotate-1 w-full max-w-[350px] lg:max-w-none mx-auto h-full",
     )
 
 
@@ -316,20 +317,23 @@ def contenido_home():
     return rx.box(
         rx.vstack(
             rx.box(
-                rx.text("El Observatorio de Género y Ciencia de la Universidad de La Frontera tiene como objetivo principal aportar al desarrollo de capacidades institucionales a través del monitoreo de las acciones de transversalización del enfoque de género desde una perspectiva procedimental y normativa en el ámbito de I+D+i+e de base científica tecnológica en la institución.", class_name="text-indigo-900 text-left antialiased text-base sm:text-xs md:text-lg lg:text-xl leading-relaxed"),
+                text_generate_effect(
+                    "El Observatorio de Género y Ciencia de la Universidad de La Frontera tiene como objetivo principal aportar al desarrollo de capacidades institucionales a través del monitoreo de las acciones de transversalización del enfoque de género desde una perspectiva procedimental y normativa en el ámbito de I+D+i+e de base científica tecnológica en la institución.",
+                    class_name="text-indigo-900 text-left antialiased text-base sm:text-xs md:text-lg lg:text-xl leading-relaxed",
+                ),
                 class_name="w-full bg-slate-300 rounded-lg shadow-lg p-6",
             ),
-            class_name="w-full text-center p-4 sm:p-4 md:p-20 lg:p-20 xl:p-20",
+            class_name="w-full max-w-6xl mx-auto text-center px-4 md:px-10 py-4 md:py-20",
         ),
-        rx.flex(
+        rx.el.div(
             home_card("chart-pie", title="Monitoreamos", description="la participación de las investigadoras en proyectos y publicaciones", color="orange"),
             home_card("scan-eye", title="Visualizamos", description="la distribución de las investigadoras según áreas de conocimiento y líneas de investigación", color="violet"),
             home_card("file-chart-column", title="Reportamos", description="hallazgos clave sobre la participación de las investigadoras", color="gray"),
-            class_name="justify-center gap-x-30 gap-y-10 flex-wrap py-5",
+            class_name="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-8 px-4 md:px-10 pt-5 pb-16",
         ),
         # background_image="url('/bg_inv.png')",
         # background_size="cover",
-        class_name="w-full bg-slate-200 sm:p-6 md:px-10 lg:px-20 xl:px-40",
+        class_name="w-full bg-slate-200 sm:py-6",
     )
 
 #Superbanner de la página de inicio

@@ -155,9 +155,6 @@ class AdminState(rx.State):
     is_uploading: bool = False
     upload_status: str = ""
 
-    pub_upload_status: str = ""
-    is_uploading_pub: bool = False
-
     # =========================================================
     # COMPUTED VARS
     # =========================================================
@@ -294,73 +291,3 @@ class AdminState(rx.State):
     @rx.event
     def set_edit_descripcion(self, value: str):
         self.edit_descripcion = value
-
-    @rx.event
-    async def upload_publicaciones(self, files: list[rx.UploadFile]):
-        """
-        Reemplaza publicaciones_total.xlsx con el Excel subido por el admin
-        y recarga el DataCache sin reiniciar el servidor.
-        """
-        if not files:
-            self.pub_upload_status = "No se seleccionó ningún archivo."
-            return
-        if not await _require_admin(self):
-            self.pub_upload_status = "❌ No autorizado."
-            return
-
-        file = files[0]
-        filename = file.name or "publicaciones.xlsx"
-        if not filename.lower().endswith((".xlsx", ".xls")):
-            self.pub_upload_status = "❌ El archivo debe ser un Excel (.xlsx o .xls)"
-            return
-
-        self.is_uploading_pub = True
-        self.pub_upload_status = "Procesando archivo..."
-        yield
-
-        import io
-        import pandas as pd
-        from pathlib import Path
-        from datetime import datetime
-        from .data_cache import DataCache, PUBLICACIONES_FILE
-
-        try:
-            # Leer bytes
-            if file.path and file.path.exists():
-                data = await asyncio.to_thread(file.path.read_bytes)
-            else:
-                data = await file.read()
-
-            # Validar columna mínima requerida
-            df_nuevo = await asyncio.to_thread(pd.read_excel, io.BytesIO(data))
-            if "rut_ir" not in df_nuevo.columns:
-                self.pub_upload_status = (
-                    f"❌ Columna 'rut_ir' no encontrada. "
-                    f"Columnas detectadas: {', '.join(df_nuevo.columns.tolist())}"
-                )
-                self.is_uploading_pub = False
-                return
-
-            # Determinar ruta de destino (misma que lee DataCache)
-            output_path = Path(DataCache._data_directory) / PUBLICACIONES_FILE
-
-            # Backup del archivo anterior si existe
-            if output_path.exists():
-                backup = output_path.with_name(
-                    f"publicaciones_total_backup_{datetime.now():%Y%m%d_%H%M}.xlsx"
-                )
-                await asyncio.to_thread(output_path.rename, backup)
-
-            # Guardar nuevo archivo
-            await asyncio.to_thread(_write_bytes, output_path, data)
-
-            # Recargar DataCache
-            total = await asyncio.to_thread(DataCache.reload_publicaciones)
-            self.pub_upload_status = (
-                f"✅ {total} publicaciones cargadas desde '{filename}'"
-            )
-
-        except Exception as e:
-            self.pub_upload_status = f"❌ Error: {e}"
-        finally:
-            self.is_uploading_pub = False

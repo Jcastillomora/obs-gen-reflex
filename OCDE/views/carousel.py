@@ -1,99 +1,91 @@
+"""
+Carrusel de la portada con los banners de generoenciencia.ufro.cl
+(State.load_slider → backend/slider_genero.py).
+"""
 import reflex as rx
-from ..backend.backend import State
+
+from ..backend.backend import CAROUSEL_SLEEP_SECONDS, State
+
+# Los banners del slider miden 1920x600 (16:5): el contenedor reserva ese alto
+# antes de que lleguen las imágenes y no recorta los textos del banner.
+_PROPORCION = "aspect-[16/5]"
 
 
-def carousel_item(image_urls: dict, index: int) -> rx.Component:
-    """A single item in the carousel."""
-    return rx.el.div(
-        rx.link(
-            rx.image(
-                src=image_urls["src"],
-                alt=f"Carousel Image {index + 1}",
-                class_name="absolute block w-full h-full object-contain sm:object-cover -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2",
-            ),
-            href=image_urls["link"],
-            is_external=True,
-            class_name="absolute inset-0 w-full h-full",
+def carousel_item(slide: dict, index: int) -> rx.Component:
+    activo = State.current_index == index
+    return rx.link(
+        rx.image(
+            src=slide["src"],
+            alt=f"Noticia de Género en Ciencia UFRO {index + 1}",
+            loading=rx.cond(index == 0, "eager", "lazy"),
+            class_name="w-full h-full object-cover",
         ),
+        href=slide["link"],
+        is_external=True,
+        tab_index=rx.cond(activo, 0, -1),
+        aria_hidden=rx.cond(activo, "false", "true"),
         class_name=rx.cond(
-            State.current_index == index,
-            "transition-opacity opacity-100",
-            "transition-opacity opacity-0 pointer-events-none",
+            activo,
+            "absolute inset-0 transition-opacity duration-700 opacity-100 z-10",
+            "absolute inset-0 transition-opacity duration-700 opacity-0 pointer-events-none",
         ),
-        data_carousel_item=rx.cond(State.current_index == index, "active", ""),
     )
 
 
 def carousel_control_button(is_prev: bool) -> rx.Component:
-    """A control button for the carousel (previous or next)."""
-    icon_name = "chevron-left" if is_prev else "chevron-right"
-    on_click_event = rx.cond(
-        is_prev, State.prev_image, State.next_image
-    )
-    position_class = "start-0" if is_prev else "end-0"
-    sr_text = "Previous" if is_prev else "Next"
     return rx.el.button(
-        rx.el.span(
-            rx.icon(tag=icon_name, class_name="w-3 h-3 text-white"),
-            rx.el.span(sr_text, class_name="sr-only"),
-            class_name="inline-flex items-center justify-center w-5 h-5 rounded-full bg-white/30 group-hover:bg-white/50 group-focus:ring-4 group-focus:ring-white group-focus:outline-none transition-colors",
-        ),
+        rx.icon(tag="chevron-left" if is_prev else "chevron-right", size=22, class_name="text-white"),
         type="button",
-        class_name=f"absolute top-0 {position_class} z-30 flex items-center justify-center h-full px-4 cursor-pointer group focus:outline-none",
-        on_click=on_click_event,
-        data_carousel_prev=is_prev,
-        data_carousel_next=not is_prev,
+        aria_label="Banner anterior" if is_prev else "Banner siguiente",
+        on_click=State.prev_image if is_prev else State.next_image,
+        class_name=(
+            f"absolute top-1/2 -translate-y-1/2 {'left-2 md:left-4' if is_prev else 'right-2 md:right-4'} z-20 "
+            # Ocultas bajo 640px: el banner mide ~115px de alto y la flecha tapa su texto
+            "hidden sm:flex items-center justify-center w-8 h-8 md:w-10 md:h-10 rounded-full "
+            "bg-black/30 hover:bg-black/50 transition-colors cursor-pointer"
+        ),
     )
 
 
-# def carousel() -> rx.Component:
-#     """The image carousel component."""
-#     return rx.box(
-#         rx.desktop_only(
-#             rx.flex(
-#                 rx.foreach(
-#                     State.image_urls, lambda image_urls, index: carousel_item(image_urls, index)
-#                 ),
-#                 class_name="relative w-full h-64 sm:h-96 md:h-[500px] lg:h-[600px] overflow-hidden",
-#             ),
-#         ),
-#         rx.mobile_and_tablet(
-#             # rx.image(
-#             #     src=State.image_urls[State.current_index],
-#             #     alt="Carousel Image",
-#             #     class_name="w-full h-auto",
-#             # ),
-#             rx.flex(
-#                 rx.foreach(
-#                     State.image_urls, lambda image_urls, index: carousel_item(image_urls, index)
-#                 ),
-#                 class_name="w-full h-auto",
-#             ),
-#             class_name="sm:relative w-full",
-#         ),
-#         carousel_control_button(is_prev=True),
-#         carousel_control_button(is_prev=False),
-#         id="gallery",
-#         class_name="w-full max-w-full",
-#         data_carousel="slide",
-#         on_mount=State.start_autoscroll,
-#     )
+def carousel_dot(slide: dict, index: int) -> rx.Component:
+    return rx.el.button(
+        type="button",
+        aria_label=f"Ir al banner {index + 1}",
+        on_click=State.go_to_image(index),
+        class_name=rx.cond(
+            State.current_index == index,
+            "w-3 h-1 sm:w-6 sm:h-2 rounded-full bg-white transition-all cursor-pointer",
+            "w-1 h-1 sm:w-2 sm:h-2 rounded-full bg-white/60 hover:bg-white transition-all cursor-pointer",
+        ),
+    )
 
 
 def carousel() -> rx.Component:
-    """The image carousel component."""
-    return rx.flex(
-        rx.flex(
-            rx.foreach(
-                State.image_urls, 
-                lambda image_urls, index: carousel_item(image_urls, index)
+    """Se oculta si generoenciencia no entregó banners; mientras carga, reserva el espacio."""
+    return rx.cond(
+        State.image_urls.length() > 0,
+        rx.box(
+            rx.foreach(State.image_urls, carousel_item),
+            carousel_control_button(is_prev=True),
+            carousel_control_button(is_prev=False),
+            rx.el.div(
+                rx.foreach(State.image_urls, carousel_dot),
+                class_name="absolute bottom-1.5 sm:bottom-2 md:bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 sm:gap-2",
             ),
-            class_name="relative w-full h-full md:h-[500px] lg:h-[600px] overflow-hidden",
+            # Temporizador en el navegador: avanza mientras la página está abierta
+            # y se detiene solo al salir (no deja tareas corriendo en el servidor).
+            rx.moment(
+                interval=CAROUSEL_SLEEP_SECONDS * 1000,
+                on_change=State.autoplay_image,
+                class_name="hidden",
+            ),
+            role="region",
+            aria_label="Noticias de Género en Ciencia UFRO",
+            class_name=f"relative w-full {_PROPORCION} overflow-hidden bg-slate-200",
         ),
-        carousel_control_button(is_prev=True),
-        carousel_control_button(is_prev=False),
-        id="gallery",
-        class_name="relative w-full h-full",
-        data_carousel="slide",
-        on_mount=State.start_autoscroll,
+        rx.cond(
+            State.slider_cargado,
+            rx.fragment(),
+            rx.box(class_name=f"w-full {_PROPORCION} bg-slate-200 animate-pulse"),
+        ),
     )
