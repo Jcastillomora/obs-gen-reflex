@@ -81,6 +81,26 @@ def _patch_clerk_synchronizer() -> None:
 _patch_clerk_synchronizer()
 
 
+def _patch_clerk_set_user() -> None:
+    """
+    Reflex 0.11 ya no genera setters automáticos (set_<var>), pero
+    ClerkState.fetch_user llama self.set_user(user). Sin esto, el login se valida
+    pero user queda vacío y AdminAuthState.is_authorized siempre da False.
+    """
+    from reflex_clerk.lib.clerk_provider import ClerkState
+
+    if hasattr(ClerkState, "set_user"):
+        return
+
+    def set_user(self, user) -> None:
+        self.user = user
+
+    ClerkState.set_user = set_user
+
+
+_patch_clerk_set_user()
+
+
 class AdminAuthState(clerk.ClerkState):
     """Estado de autorización: verifica que el email del usuario esté en la lista blanca."""
 
@@ -92,6 +112,21 @@ class AdminAuthState(clerk.ClerkState):
             if email_obj.email_address in ALLOWED_ADMIN_EMAILS:
                 return True
         return False
+
+
+async def _require_admin(state: rx.State) -> bool:
+    """
+    Verificación en el servidor: la UI oculta el panel con rx.cond, pero los
+    eventos pueden enviarse por websocket sin pasar por la UI.
+    """
+    auth = await state.get_state(AdminAuthState)
+    if auth.is_authorized:
+        return True
+    logger.warning(
+        "[Admin] Acción rechazada: sesión sin autorización (signed_in=%s, user_id=%s)",
+        auth.is_signed_in, auth.user_id,
+    )
+    return False
 
 # Ruta absoluta: OCDE/backend/admin_state.py → 3 niveles arriba = raíz del proyecto
 _PROJECT_ROOT = Path(__file__).parent.parent.parent
@@ -157,6 +192,9 @@ class AdminState(rx.State):
 
     @rx.event
     async def handle_upload(self, files: list[rx.UploadFile]):
+        if not await _require_admin(self):
+            self.upload_status = "No autorizado."
+            return
         if not files:
             self.upload_status = "No se seleccionó ningún archivo."
             return
@@ -166,7 +204,8 @@ class AdminState(rx.State):
         for file in files:
             # Reflex 0.8.x usa .name (no .filename); el archivo ya está en file.path
             raw_name = file.name or (file.path.name if file.path else "uploaded.pdf")
-            filename = raw_name.replace(" ", "_")
+            # Solo el nombre: el valor viene del navegador ("../x" escribiría fuera de uploads/)
+            filename = Path(raw_name.replace("\\", "/")).name.replace(" ", "_") or "uploaded.pdf"
             filepath = UPLOADS_DIR / filename
             if file.path and file.path.exists():
                 await asyncio.to_thread(shutil.copy, file.path, filepath)
@@ -197,7 +236,9 @@ class AdminState(rx.State):
         yield AdminState.load_documents
 
     @rx.event
-    def delete_document(self, doc_id: int):
+    async def delete_document(self, doc_id: int):
+        if not await _require_admin(self):
+            return
         with rx.session() as session:
             doc = session.get(Documento, doc_id)
             if doc:
@@ -217,7 +258,9 @@ class AdminState(rx.State):
         self.edit_dialog_open = True
 
     @rx.event
-    def save_edit(self):
+    async def save_edit(self):
+        if not await _require_admin(self):
+            return
         with rx.session() as session:
             doc = session.get(Documento, self.edit_id)
             if doc:
@@ -260,6 +303,9 @@ class AdminState(rx.State):
         """
         if not files:
             self.pub_upload_status = "No se seleccionó ningún archivo."
+            return
+        if not await _require_admin(self):
+            self.pub_upload_status = "❌ No autorizado."
             return
 
         file = files[0]
