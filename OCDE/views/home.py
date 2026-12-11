@@ -337,55 +337,58 @@ def contenido_home():
     )
 
 #Superbanner de la página de inicio
+def _red_social(logo: str, nombre: str, href: str) -> rx.Component:
+    # Logos blancos de assets/: Lucide (rx.icon) ya no trae íconos de marcas.
+    return rx.link(
+        rx.image(src=logo, alt="", class_name="w-6 h-6 md:w-7 md:h-7"),
+        href=href,
+        is_external=True,
+        aria_label=nombre,
+        title=nombre,
+        class_name=(
+            "flex items-center justify-center w-12 h-12 md:w-14 md:h-14 rounded-full "
+            "bg-white/15 text-white hover:bg-white/25 transition-colors"
+        ),
+    )
+
+
 def superbanner():
-    return rx.flex(
-        rx.box(
-            rx.vstack(
-            rx.text("Contáctanos", class_name="text-orange-400"),
-            rx.link(rx.text(rx.icon("chevrons-right"), class_name="text-orange-400 font-bold"), href="/obs_contacto"),
-            background_color="#00FF0000",
-            spacing="0",
-            class_name="flex items-center justify-center border-2 border-orange-400 px-20 py-10"
-            ),
-        ),
-        rx.box(
-            rx.hstack(
-                rx.vstack(
-                    rx.text("Síguenos en", class_name="text-white font-bold"),
-                    rx.text("nuestras redes", class_name="text-white font-bold"),
-                    spacing="0",
+    """Contacto y redes sobre fondo de imagen. Apilado en celular, en fila desde 768px."""
+    return rx.el.section(
+        rx.el.div(
+            rx.link(
+                rx.el.span("Contáctanos"),
+                rx.icon("chevrons-right", size=26),
+                href="/obs_contacto",
+                class_name=(
+                    "flex items-center justify-center gap-2 w-full max-w-xs md:w-auto "
+                    "border-2 border-orange-400 px-8 md:px-14 py-6 md:py-8 "
+                    "text-orange-400 text-xl md:text-2xl hover:bg-orange-400/10 transition-colors"
                 ),
-                rx.badge(
-                    rx.link(
-                        rx.icon("briefcase", size=30, class_name="text-4xl"),  # LinkedIn
-                        href="https://www.linkedin.com/in/generoencienciaufro/",
-                        class_name="text-white"
-                    ),
-                    radius="full",
-                    variant="soft",
-                    color_scheme="gray",
-                    ),
-                rx.badge(
-                    rx.link(
-                        rx.icon("camera", size=30, class_name="text-4xl"),  # Instagram
-                        href="https://www.instagram.com/generoenciencia.ufro/",
-                        class_name="text-white"
-                    ),
-                    radius="full",
-                    variant="soft",
-                    color_scheme="gray",
-                    ),
-                class_name="text-center items-center justify-center px-20 py-10",
-                spacing="5",
+            ),
+            rx.el.div(
+                rx.el.p(
+                    "Síguenos en nuestras redes",
+                    class_name="text-white font-bold text-xl md:text-2xl text-center md:text-left max-w-[11rem] leading-snug",
+                ),
+                rx.el.div(
+                    _red_social("/linkedin.png", "LinkedIn", "https://www.linkedin.com/in/generoencienciaufro/"),
+                    _red_social("/instagram.png", "Instagram", "https://www.instagram.com/generoenciencia.ufro/"),
+                    class_name="flex items-center gap-4",
+                ),
+                class_name="flex flex-col sm:flex-row items-center gap-5 sm:gap-6",
+            ),
+            class_name=(
+                "w-full max-w-6xl mx-auto px-6 md:px-10 py-16 md:py-24 "
+                "flex flex-col md:flex-row items-center justify-center gap-12 md:gap-20 lg:gap-32"
             ),
         ),
+        aria_label="Contacto y redes sociales",
         background_image="url('/superbanner_home.jpg')",
         background_size="cover",
         background_position="center",
         background_repeat="no-repeat",
-        class_name="h-full w-full text-2xl text-white p-32 flex-col md:flex-row",
-        spacing="9",
-        justify_content="center",
+        class_name="w-full",
     )
 
 
