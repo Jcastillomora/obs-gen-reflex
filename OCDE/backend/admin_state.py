@@ -55,6 +55,32 @@ def _init_clerk_backend() -> None:
 _init_clerk_backend()
 
 
+def _patch_clerk_synchronizer() -> None:
+    """
+    Reflex 0.11 renombró ``Event`` a ``ReflexEvent`` en ``$/utils/state``, pero
+    reflex-clerk 1.0.3 sigue generando ``import {Event} from "$/utils/state"``:
+    el build del frontend falla con MISSING_EXPORT. Misma firma, solo cambia el nombre.
+    """
+    from reflex_clerk.lib.clerk_provider import ClerkSessionSynchronizer
+
+    original_imports = ClerkSessionSynchronizer.add_imports
+    original_code = ClerkSessionSynchronizer.add_custom_code
+
+    def add_imports(self):
+        imports = dict(original_imports(self))
+        imports["/utils/state"] = ["ReflexEvent"]
+        return imports
+
+    def add_custom_code(self):
+        return [code.replace("[Event(", "[ReflexEvent(") for code in original_code(self)]
+
+    ClerkSessionSynchronizer.add_imports = add_imports
+    ClerkSessionSynchronizer.add_custom_code = add_custom_code
+
+
+_patch_clerk_synchronizer()
+
+
 class AdminAuthState(clerk.ClerkState):
     """Estado de autorización: verifica que el email del usuario esté en la lista blanca."""
 

@@ -1,5 +1,7 @@
 #!/bin/bash
-set -e
+# pipefail: sin esto, "docker compose build ... | tee" oculta un build fallido
+# (el pipeline devuelve el código de tee) y se despliega la imagen anterior.
+set -eo pipefail
 
 # === Configuración ===
 BRANCH="main"
